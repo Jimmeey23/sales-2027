@@ -12,6 +12,7 @@ const StudioIntelligence = lazy(() => import('./pages/StudioIntelligence'));
 const OfferStudio = lazy(() => import('./pages/OfferStudio'));
 const OfferViewRedirect = lazy(() => import('./pages/OfferStudio').then(m => ({ default: m.OfferViewRedirect })));
 const OfferBuilder = lazy(() => import('./pages/OfferBuilder'));
+const OffersBoard = lazy(() => import('./pages/OffersBoard'));
 const Retention = lazy(() => import('./pages/Retention'));
 const DataImport = lazy(() => import('./pages/DataImport'));
 const Reports = lazy(() => import('./pages/Reports'));
@@ -189,6 +190,8 @@ export default function App() {
     >
       <Suspense fallback={<Loading screen label="Loading workspace module…" />}>
         <Routes>
+          {/* Shareable planned-offers page without the app chrome. */}
+          <Route path="offers-board" element={<OffersBoard />} />
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="studios/:id" element={<StudioIntelligence />} />
