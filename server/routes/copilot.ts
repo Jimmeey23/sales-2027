@@ -11,6 +11,7 @@ import { AUDIT_BRIEF, runAgent } from '../lib/copilotAgent.js';
 import { auditYear } from '../lib/planAudit.js';
 import { replaceSuggestions } from '../lib/replaceSuggest.js';
 import { aiEdits, claudeConfigured, ruleEdits, type OfferEditInput } from '../lib/offerEditCopilot.js';
+import { aiOfferSuggestions } from '../lib/offerSuggestCopilot.js';
 import type { Express } from 'express';
 
 export default function registerCopilotRoutes(app: Express) {
@@ -20,13 +21,16 @@ export default function registerCopilotRoutes(app: Express) {
     asyncRoute(async (req: any, res: any) => {
       const offerId = Number(req.body.offerId);
       const row = db.prepare('SELECT studio_id FROM offers WHERE id=?').get(offerId) as any;
-      if (!row || (row.studio_id && !canAccessStudio(req.user, row.studio_id))) throw bodyError('Offer not found.', 404);
+      if (!row || (row.studio_id && !canAccessStudio(req.user, row.studio_id)))
+        throw bodyError('Offer not found.', 404);
       if (!claudeConfigured()) throw bodyError('AI suggestions need ANTHROPIC_API_KEY on the server.', 503);
       try {
         res.json(
           await replaceSuggestions({
             offerId,
-            candidateIds: (Array.isArray(req.body.candidateIds) ? req.body.candidateIds : []).map(Number).filter((v: number) => v > 0),
+            candidateIds: (Array.isArray(req.body.candidateIds) ? req.body.candidateIds : [])
+              .map(Number)
+              .filter((v: number) => v > 0),
             month: Number(req.body.month) || 1,
             year: Number(req.body.year) || new Date().getFullYear(),
             theme: req.body.theme ? String(req.body.theme).slice(0, 200) : null,
@@ -34,7 +38,10 @@ export default function registerCopilotRoutes(app: Express) {
         );
       } catch (error: any) {
         if (error?.status === 404) throw error;
-        throw bodyError(`AI suggestions failed: ${[401, 403].includes(Number(error?.status)) ? 'API key rejected' : error.message}`, 502);
+        throw bodyError(
+          `AI suggestions failed: ${[401, 403].includes(Number(error?.status)) ? 'API key rejected' : error.message}`,
+          502,
+        );
       }
     }),
   );
@@ -58,25 +65,25 @@ export default function registerCopilotRoutes(app: Express) {
       };
       try {
         const audit = req.body.mode === 'audit';
-      const state = req.body.state && typeof req.body.state === 'object' ? req.body.state : null;
-      if (state && (!Array.isArray(state.messages) || JSON.stringify(state).length > 3_500_000))
-        throw bodyError('Copilot state is invalid; start a new question.');
-      // The deterministic findings are computed once, on the first round.
-      const findings =
-        !state && audit && scope.studioId && canAccessStudio(req.user, scope.studioId)
-          ? auditYear(scope.studioId, scope.year || new Date().getFullYear())
-          : null;
-      const result = await runAgent({
-        message,
-        history,
-        scope,
-        user: req.user,
-        system: audit ? AUDIT_BRIEF : undefined,
-        maxSteps: audit ? 20 : 12,
-        state,
-        budgetMs: 25_000,
-      });
-      res.json({ ...result, audit: findings });
+        const state = req.body.state && typeof req.body.state === 'object' ? req.body.state : null;
+        if (state && (!Array.isArray(state.messages) || JSON.stringify(state).length > 3_500_000))
+          throw bodyError('Copilot state is invalid; start a new question.');
+        // The deterministic findings are computed once, on the first round.
+        const findings =
+          !state && audit && scope.studioId && canAccessStudio(req.user, scope.studioId)
+            ? auditYear(scope.studioId, scope.year || new Date().getFullYear())
+            : null;
+        const result = await runAgent({
+          message,
+          history,
+          scope,
+          user: req.user,
+          system: audit ? AUDIT_BRIEF : undefined,
+          maxSteps: audit ? 20 : 12,
+          state,
+          budgetMs: 25_000,
+        });
+        res.json({ ...result, audit: findings });
       } catch (error: any) {
         // Provider errors must not reach the browser as the app's own 401/403 (that reads as "signed out").
         const status = Number(error?.status);
@@ -87,6 +94,74 @@ export default function registerCopilotRoutes(app: Express) {
               ? 'Anthropic rate limit reached — try again in a minute'
               : error?.message || 'unknown error';
         throw bodyError(`Copilot could not reach Claude: ${why}.`, 502);
+      }
+    }),
+  );
+  // AI alternatives for one planned offer (all its locations). Proposes only; Apply saves through PATCH /api/offers/:id.
+  app.post(
+    '/api/copilot/offer-suggestions',
+    permission('offer_edit'),
+    asyncRoute(async (req: any, res: any) => {
+      if (!claudeConfigured()) throw bodyError('AI suggestions need ANTHROPIC_API_KEY on the server.', 503);
+      const ids: number[] = (Array.isArray(req.body.offerIds) ? req.body.offerIds : [])
+        .map((v: any) => Number(v))
+        .filter((v: number) => Number.isInteger(v) && v > 0)
+        .slice(0, 12);
+      if (!ids.length) throw bodyError('Choose an offer.');
+      const rows = (
+        db
+          .prepare(
+            `SELECT o.*, s.name AS studio FROM offers o LEFT JOIN studios s ON s.id = o.studio_id WHERE o.id IN (${ids.map(() => '?').join(',')})`,
+          )
+          .all(...ids) as any[]
+      ).filter(r => !r.studio_id || canAccessStudio(req.user, r.studio_id));
+      if (!rows.length) throw bodyError('Offer not found.', 404);
+      const offer = rows.map(r => {
+        let m: any = {};
+        try {
+          m = JSON.parse(r.mechanics || '{}');
+        } catch {}
+        return {
+          id: r.id,
+          studio: r.studio,
+          name: r.name,
+          month: r.month,
+          plan_slot: r.plan_slot,
+          headline: r.headline,
+          benefit: r.benefit,
+          audience: r.audience,
+          objective: r.objective,
+          when: m.when ?? null,
+          simple: m.simple ?? null,
+          list_price: Number(m.listPrice) || null,
+          expected_asp: r.expected_asp,
+          effective_discount: r.effective_discount,
+          target_purchases: r.target_purchases,
+        };
+      });
+      const month = Number(rows[0].month) || null;
+      const plan = month
+        ? (db
+            .prepare('SELECT theme, objective FROM monthly_plans WHERE studio_id=? AND year=? AND month=?')
+            .get(rows[0].studio_id, rows[0].year, month) as any)
+        : null;
+      try {
+        const options = await aiOfferSuggestions(offer, {
+          year: Number(rows[0].year) || 2027,
+          month,
+          theme: plan?.theme || null,
+          planObjective: plan?.objective ? String(plan.objective).slice(0, 800) : null,
+          brief: req.body.brief ? String(req.body.brief).slice(0, 1000) : null,
+        });
+        res.json({ options });
+      } catch (error: any) {
+        const status = Number(error?.status);
+        const why = [401, 403].includes(status)
+          ? 'the Anthropic API key was rejected'
+          : status === 429
+            ? 'rate limit reached, try again in a minute'
+            : error?.message || 'unknown error';
+        throw bodyError(`AI suggestions are unavailable right now: ${why}.`, 502);
       }
     }),
   );
@@ -140,7 +215,9 @@ export default function registerCopilotRoutes(app: Express) {
         .slice(-8)
         .map((h: any) => ({ role: String(h.role), content: String(h.content || '').slice(0, 2000) }));
       const studioRow = rows.find(r => r.studio_id)?.studio_id
-        ? (db.prepare('SELECT name, max_discount_percent FROM studios WHERE id=?').get(rows.find(r => r.studio_id).studio_id) as any)
+        ? (db
+            .prepare('SELECT name, max_discount_percent FROM studios WHERE id=?')
+            .get(rows.find(r => r.studio_id).studio_id) as any)
         : null;
       const context = {
         month: Number(req.body.month) || null,
@@ -354,20 +431,18 @@ export default function registerCopilotRoutes(app: Express) {
           engineMs: engineMeta?.timings?.total ?? null,
         },
       });
-      res
-        .status(201)
-        .json({
-          conversationId: conversation.id,
-          message: {
-            id: assistantId,
-            role: 'assistant',
-            content: answer.content,
-            attachments: answer.attachments,
-            mode: answer.mode,
-          },
-          savedOffer,
-          meta: engineMeta,
-        });
+      res.status(201).json({
+        conversationId: conversation.id,
+        message: {
+          id: assistantId,
+          role: 'assistant',
+          content: answer.content,
+          attachments: answer.attachments,
+          mode: answer.mode,
+        },
+        savedOffer,
+        meta: engineMeta,
+      });
     }),
   );
 }

@@ -1,15 +1,15 @@
 import React from 'react';
-import { Check, Mail } from 'lucide-react';
+import { Check, Code2 } from 'lucide-react';
 import { api } from '../../api';
 import { useLoad } from '../../hooks';
 import { REQUIREMENTS_2027, type ReqItem } from '../../data/activationRequirements2027';
 import { copyEmail, type EmailDoc } from '../../lib/emailCopy';
 
-/* The two planning views of the shareable offers page: the sales-target breakdown for every
-   location and the month-wise operational and collateral requirements. Each block has a
-   one-click "Copy as email" that puts a structured HTML email on the clipboard. */
+/* Planning views of the shareable offers page: the sales-target breakdown and the month-wise
+   operational and collateral requirements. Every block can be copied as an HTML email, written
+   as Jimmeey's note to the team. */
 
-const MONTHS = [
+export const MONTHS = [
   'January',
   'February',
   'March',
@@ -26,13 +26,13 @@ const MONTHS = [
 const STUDIOS = ['Kemps Corner', 'Bandra', 'Kenkere House', 'Pop-up'];
 const CORE = ['Kemps Corner', 'Bandra', 'Kenkere House'];
 const SHORT: Record<string, string> = { 'Kemps Corner': 'KC', Bandra: 'BA', 'Kenkere House': 'KH', 'Pop-up': 'PU' };
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
-const lakh = (n: number) => `₹${(n / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 1 })}L`;
-const crore = (n: number) => `₹${(n / 1e7).toFixed(2)} Cr`;
-const int = (n: number) => Math.round(n).toLocaleString('en-IN');
-const pct = (n: number | null | undefined, d = 0) =>
+export const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+export const lakh = (n: number) => `₹${(n / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 1 })}L`;
+export const crore = (n: number) => `₹${(n / 1e7).toFixed(2)} Cr`;
+export const int = (n: number) => Math.round(n).toLocaleString('en-IN');
+export const pct = (n: number | null | undefined, d = 0) =>
   n == null || !Number.isFinite(n) ? '—' : `${(n * 100).toFixed(d)}%`;
-const growth = (n: number | null | undefined) =>
+export const growth = (n: number | null | undefined) =>
   n == null || !Number.isFinite(n) ? '—' : `${n >= 0 ? '+' : ''}${(n * 100).toFixed(0)}%`;
 
 export interface BoardGroup {
@@ -46,9 +46,9 @@ export interface BoardGroup {
   rows: { studio: string; price: number; buyers: number; revenue: number; discount: number }[];
 }
 
-function CopyEmailButton({
+export function CopyEmailButton({
   build,
-  label = 'Copy as email',
+  label = 'Copy email HTML',
   toast,
 }: {
   build: () => EmailDoc;
@@ -60,7 +60,9 @@ function CopyEmailButton({
     <button
       type="button"
       className="po-btn is-ghost po-copymail"
-      onClick={async () => {
+      title="Copies the email as HTML code with inline styles"
+      onClick={async e => {
+        e.stopPropagation();
         const ok = await copyEmail(build());
         if (ok) {
           setDone(true);
@@ -68,14 +70,14 @@ function CopyEmailButton({
         } else toast('Copy failed: your browser blocked clipboard access.', 'error');
       }}
     >
-      {done ? <Check size={14} /> : <Mail size={14} />} {done ? 'Copied' : label}
+      {done ? <Check size={14} /> : <Code2 size={14} />} {done ? 'HTML copied' : label}
     </button>
   );
 }
 
-/* ---------------- Targets ---------------- */
+/* ---------------- Target breakdown data ---------------- */
 type UnitKey = 'm1' | 'm3' | 'm6' | 'annual' | 'packs' | 'singles' | 'intro' | 'privates';
-interface BMonth {
+export interface BMonth {
   month: number;
   target: number;
   lastYear: number;
@@ -92,14 +94,14 @@ interface BMonth {
   retailRevenue: number;
   units: Record<UnitKey, number>;
 }
-interface BLocation {
+export interface BLocation {
   studio: { id: number; name: string };
   assumptions: any;
   venues: Array<{ studio: { name: string } }>;
   months: BMonth[];
   total: BMonth;
 }
-interface BResponse {
+export interface BResponse {
   scenario: string;
   unitGroups: Array<{ key: UnitKey; label: string }>;
   locations: BLocation[];
@@ -136,6 +138,18 @@ function combined(locs: BLocation[]): BLocation {
     total: locs.slice(1).reduce((s, l) => addM(s, l.total), locs[0].total),
   };
 }
+export function useBreakdown(year: number) {
+  return useLoad<BResponse>(() => api(`/targets/breakdown?year=${year}`), [year]);
+}
+/** The breakdown for one location, or all four combined. */
+export function scopeBreakdown(data: BResponse | null, loc?: string): BLocation | null {
+  if (!data) return null;
+  const locs = data.locations.filter(l => STUDIOS.includes(l.studio.name));
+  if (!locs.length) return null;
+  if (loc) return locs.find(l => l.studio.name === loc) || null;
+  return combined(locs);
+}
+
 const TARGET_HEAD = [
   'Month',
   'Target',
@@ -166,29 +180,35 @@ const targetRow = (m: BMonth, label: string) => [
   int(m.totalPaying),
   inr(m.avgSpend),
 ];
+const CONVERSION_NOTE =
+  'Conversion rates are planning assumptions based on each studio’s last twelve months. We will check leads, trials and conversions against them every month in 2027.';
 
-function locationEmail(l: BLocation, units: BResponse['unitGroups'], year: number, scenario: string): EmailDoc {
+function locationEmail(l: BLocation, units: BResponse['unitGroups'], year: number): EmailDoc {
   const t = l.total;
+  const best = [...l.months].sort((a, b) => b.target - a.target)[0];
   return {
-    eyebrow: `Physique 57 · ${year} sales targets`,
-    title: `${l.studio.name}: ${year} target ${crore(t.target)}`,
-    intro: `${scenario === 'stretch' ? 'Stretch' : 'Standard'} targets, reverse-engineered month by month into new-client and existing-client revenue, the funnel each month needs, and the products that carry it.`,
+    subject: `${l.studio.name}: ${year} sales targets`,
+    preheader: `${crore(t.target)} for the year, ${growth(t.growth)} on last year.`,
+    eyebrow: `${year} sales targets · ${l.studio.name}`,
+    title: `${l.studio.name}: ${crore(t.target)} for ${year}`,
+    opening: [
+      `Here is the ${year} plan for ${l.studio.name}: ${crore(t.target)} for the year, ${growth(t.growth)} on last year. I have worked every month back from the target, so you can see exactly how much has to come from new clients, how much from renewals and existing members, and how many leads, trials and buyers it takes.`,
+      `${MONTHS[best.month - 1]} is our biggest month at ${lakh(best.target)}. Please go through the month-by-month numbers and the units we need to sell, and tell me now if anything doesn't match what you see on the floor.`,
+    ],
+    stats: [
+      ['Target', crore(t.target)],
+      ['New clients', lakh(t.newRevenue)],
+      ['Existing clients', lakh(t.existingRevenue)],
+      ['New buyers', int(t.newPaying)],
+    ],
     sections: [
       {
-        heading: 'The year at a glance',
+        heading: 'The funnel we need',
+        callout: `${int(t.leads)} leads → ${int(t.firstVisits)} trials → ${int(t.newPaying)} new buyers`,
         pairs: [
-          ['Annual target', crore(t.target)],
-          ['Last year', `${crore(t.lastYear)} (${growth(t.growth)})`],
-          ['New-client revenue', `${lakh(t.newRevenue)} (${pct(t.target ? t.newRevenue / t.target : 0)})`],
-          [
-            'Existing-client revenue',
-            `${lakh(t.existingRevenue)} (${pct(t.target ? t.existingRevenue / t.target : 0)})`,
-          ],
-          ['Leads → trials → new buyers', `${int(t.leads)} → ${int(t.firstVisits)} → ${int(t.newPaying)}`],
-          [
-            'Lead → trial / trial → buyer',
-            `${pct(t.leads ? t.firstVisits / t.leads : 0)} / ${pct(t.firstVisits ? t.newPaying / t.firstVisits : 0)}`,
-          ],
+          ['Lead to trial', pct(t.leads ? t.firstVisits / t.leads : 0)],
+          ['Trial to buyer', pct(t.firstVisits ? t.newPaying / t.firstVisits : 0)],
+          ['Average monthly paying clients', int(t.totalPaying / 12)],
         ],
       },
       {
@@ -210,37 +230,32 @@ function locationEmail(l: BLocation, units: BResponse['unitGroups'], year: numbe
         },
       },
     ],
-    footer:
-      'Conversion rates are planning assumptions measured on each location’s trailing twelve months; lead-to-trial tracking should be checked monthly in 2027.',
+    closing: [
+      'Every trial has to be logged and followed up within 48 hours. That is the one habit that decides whether these numbers happen.',
+    ],
+    footnote: CONVERSION_NOTE,
   };
 }
 
-export function TargetsView({
-  year,
-  loc,
-  month,
-  toast,
-}: {
-  year: number;
-  loc?: string;
-  month: number | null;
-  toast: (m: string, k?: any) => void;
-}) {
-  const { data, loading, error } = useLoad<BResponse>(() => api(`/targets/breakdown?year=${year}`), [year]);
-  const [pick, setPick] = React.useState<string>('all');
-  if (loading && !data) return <p className="po-empty">Loading the target breakdown…</p>;
-  if (error || !data)
-    return <p className="po-empty">Could not load the target breakdown{error ? `: ${error}` : ''}.</p>;
+function allLocationsEmail(data: BResponse, year: number): EmailDoc {
   const locs = data.locations.filter(l => STUDIOS.includes(l.studio.name));
   const all = combined(locs);
-  const sel = loc || pick;
-  const current = sel === 'all' ? all : locs.find(l => l.studio.name === sel) || all;
-  const t = current.total;
-  const allEmail = (): EmailDoc => ({
-    eyebrow: `Physique 57 · ${year} sales targets`,
-    title: `${year} targets: ${crore(all.total.target)} across four locations`,
-    intro:
-      'Each location’s target, split into new-client and existing-client revenue, with the funnel it needs. Full month-by-month tables follow for every location.',
+  const t = all.total;
+  return {
+    subject: `${year} sales targets: ${crore(t.target)} across our four studios`,
+    preheader: `Targets, funnel and monthly numbers for every location.`,
+    eyebrow: `${year} sales targets · All locations`,
+    title: `${year}: ${crore(t.target)} across four studios`,
+    opening: [
+      `Sharing our ${year} targets for all four locations. Every number below is worked back from the target: what has to come from new clients, what has to come from renewals and existing members, and how many leads, trials and buyers each month needs.`,
+      'Please go through your own location first, then the monthly split. If something looks off, flag it this week so we can fix it before the year starts, not halfway through.',
+    ],
+    stats: [
+      [`${year} target`, crore(t.target)],
+      ['vs last year', growth(t.growth)],
+      ['New buyers', int(t.newPaying)],
+      ['Leads needed', int(t.leads)],
+    ],
     sections: [
       {
         heading: 'By location',
@@ -250,7 +265,7 @@ export function TargetsView({
             'Target',
             'Last year',
             'Growth',
-            'New-client',
+            'New clients',
             'Existing',
             'Leads',
             'Trials',
@@ -269,14 +284,14 @@ export function TargetsView({
           ]),
           foot: [
             'Total',
-            crore(all.total.target),
-            crore(all.total.lastYear),
-            growth(all.total.growth),
-            lakh(all.total.newRevenue),
-            lakh(all.total.existingRevenue),
-            int(all.total.leads),
-            int(all.total.firstVisits),
-            int(all.total.newPaying),
+            crore(t.target),
+            crore(t.lastYear),
+            growth(t.growth),
+            lakh(t.newRevenue),
+            lakh(t.existingRevenue),
+            int(t.leads),
+            int(t.firstVisits),
+            int(t.newPaying),
           ],
           numeric: [1, 2, 3, 4, 5, 6, 7, 8],
         },
@@ -284,30 +299,61 @@ export function TargetsView({
       {
         heading: 'Monthly targets by location',
         table: {
-          head: ['Month', ...locs.map(l => SHORT[l.studio.name]), 'Total'],
+          head: ['Month', ...locs.map(l => SHORT[l.studio.name]), 'Total', 'Leads', 'Trials', 'Buyers'],
           rows: all.months.map((m, i) => [
             MONTHS[i].slice(0, 3),
             ...locs.map(l => lakh(l.months[i].target)),
             lakh(m.target),
+            int(m.leads),
+            int(m.firstVisits),
+            int(m.newPaying),
           ]),
-          foot: ['Total', ...locs.map(l => lakh(l.total.target)), lakh(all.total.target)],
-          numeric: locs.map((_, i) => i + 1).concat(locs.length + 1),
+          foot: [
+            'Total',
+            ...locs.map(l => lakh(l.total.target)),
+            lakh(t.target),
+            int(t.leads),
+            int(t.firstVisits),
+            int(t.newPaying),
+          ],
+          numeric: Array.from({ length: locs.length + 4 }, (_, i) => i + 1),
         },
       },
-      ...locs.flatMap(l =>
-        locationEmail(l, data.unitGroups, year, data.scenario)
-          .sections.slice(1, 2)
-          .map(s => ({ ...s, heading: `${l.studio.name}: month by month` })),
-      ),
     ],
-    footer:
-      'Conversion rates are planning assumptions measured on each location’s trailing twelve months; lead-to-trial tracking should be checked monthly in 2027.',
-  });
+    closing: [
+      'Studio managers: I will send each of you your own month-by-month sheet separately. Let’s make April our first ₹1 Cr month.',
+    ],
+    footnote: CONVERSION_NOTE,
+  };
+}
+
+export function TargetsView({
+  year,
+  loc,
+  month,
+  toast,
+}: {
+  year: number;
+  loc?: string;
+  month: number | null;
+  toast: (m: string, k?: any) => void;
+}) {
+  const { data, loading, error } = useBreakdown(year);
+  const [pick, setPick] = React.useState<string>('all');
+  if (loading && !data) return <p className="po-empty">Loading the target breakdown…</p>;
+  if (error || !data)
+    return <p className="po-empty">Could not load the target breakdown{error ? `: ${error}` : ''}.</p>;
+  const locs = data.locations.filter(l => STUDIOS.includes(l.studio.name));
+  const all = combined(locs);
+  const sel = loc || pick;
+  const current = sel === 'all' ? all : locs.find(l => l.studio.name === sel) || all;
+  const t = current.total;
+  const peak = Math.max(...current.months.map(m => Math.max(m.target, m.lastYear)));
   return (
     <div className="po-targets">
       <div className="po-sectionbar">
         {!loc && (
-          <nav className="po-views is-small" aria-label="Location">
+          <nav className="po-seg" aria-label="Location">
             {['all', ...STUDIOS].map(s => (
               <button key={s} type="button" aria-pressed={sel === s} onClick={() => setPick(s)}>
                 {s === 'all' ? 'All locations' : s}
@@ -317,50 +363,79 @@ export function TargetsView({
         )}
         <span className="po-scen">{data.scenario === 'stretch' ? 'Stretch' : 'Standard'} targets</span>
         <div className="po-sectionbar-right">
-          <CopyEmailButton toast={toast} label="Copy all locations as email" build={allEmail} />
+          <CopyEmailButton toast={toast} label="Email: all locations" build={() => allLocationsEmail(data, year)} />
           {current !== all && (
             <CopyEmailButton
               toast={toast}
-              label={`Copy ${current.studio.name} as email`}
-              build={() => locationEmail(current, data.unitGroups, year, data.scenario)}
+              label={`Email: ${current.studio.name}`}
+              build={() => locationEmail(current, data.unitGroups, year)}
             />
           )}
         </div>
       </div>
 
-      <dl className="po-tgt-tiles">
-        <div>
-          <dt>{year} target</dt>
-          <dd>{crore(t.target)}</dd>
+      <div className="po-kpis">
+        <div className="po-kpi is-hero">
+          <span>{year} target</span>
+          <b>{crore(t.target)}</b>
           <small>
-            {growth(t.growth)} on {crore(t.lastYear)}
+            {growth(t.growth)} on {crore(t.lastYear)} last year
           </small>
         </div>
-        <div>
-          <dt>New-client revenue</dt>
-          <dd>{lakh(t.newRevenue)}</dd>
+        <div className="po-kpi">
+          <span>New clients</span>
+          <b>{lakh(t.newRevenue)}</b>
           <small>{pct(t.target ? t.newRevenue / t.target : 0)} of target</small>
         </div>
-        <div>
-          <dt>Existing-client revenue</dt>
-          <dd>{lakh(t.existingRevenue)}</dd>
+        <div className="po-kpi">
+          <span>Existing clients</span>
+          <b>{lakh(t.existingRevenue)}</b>
           <small>{pct(t.target ? t.existingRevenue / t.target : 0)} of target</small>
         </div>
-        <div>
-          <dt>Funnel for the year</dt>
-          <dd>
+        <div className="po-kpi">
+          <span>Funnel</span>
+          <b>
             {int(t.leads)} → {int(t.firstVisits)} → {int(t.newPaying)}
-          </dd>
+          </b>
           <small>leads → trials → new buyers</small>
         </div>
-        <div>
-          <dt>Conversion used</dt>
-          <dd>
+        <div className="po-kpi">
+          <span>Conversion</span>
+          <b>
             {pct(t.leads ? t.firstVisits / t.leads : 0)} · {pct(t.firstVisits ? t.newPaying / t.firstVisits : 0)}
-          </dd>
+          </b>
           <small>lead → trial · trial → buyer</small>
         </div>
-      </dl>
+      </div>
+
+      <section className="po-panel">
+        <header className="po-panel-head">
+          <h3>{current.studio.name}: target vs last year</h3>
+          <span className="po-legend">
+            <i className="is-ly" /> Last year <i className="is-tg" /> {year} target
+          </span>
+        </header>
+        <div
+          className="po-tchart"
+          role="img"
+          aria-label={`Monthly target compared with last year for ${current.studio.name}`}
+        >
+          {current.months.map(m => (
+            <div
+              key={m.month}
+              className={`po-tcol ${month === m.month ? 'is-hl' : ''} ${m.month === 4 ? 'is-anniv' : ''}`}
+            >
+              <small className="po-tval">{lakh(m.target)}</small>
+              <div className="po-tbars">
+                <span className="is-ly" style={{ height: `${(m.lastYear / peak) * 100}%` }} />
+                <span className="is-tg" style={{ height: `${(m.target / peak) * 100}%` }} />
+              </div>
+              <b>{MONTHS[m.month - 1].slice(0, 3)}</b>
+              <small>{growth(m.growth)}</small>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {current === all && (
         <div className="po-tablewrap">
@@ -371,7 +446,7 @@ export function TargetsView({
                 <th className="num">Target</th>
                 <th className="num">Last year</th>
                 <th className="num">Growth</th>
-                <th className="num">New-client</th>
+                <th className="num">New clients</th>
                 <th className="num">Existing</th>
                 <th className="num">Leads</th>
                 <th className="num">Trials</th>
@@ -422,7 +497,7 @@ export function TargetsView({
             </thead>
             <tbody>
               {current.months.map(m => (
-                <tr key={m.month} className={month === m.month ? 'is-hl' : ''}>
+                <tr key={m.month} className={`is-static ${month === m.month ? 'is-hl' : ''}`}>
                   {targetRow(m, MONTHS[m.month - 1].slice(0, 3)).map((v, i) => (
                     <td key={i} className={i ? 'num' : ''}>
                       {v}
@@ -460,7 +535,7 @@ export function TargetsView({
             </thead>
             <tbody>
               {current.months.map(m => (
-                <tr key={m.month} className={month === m.month ? 'is-hl' : ''}>
+                <tr key={m.month} className={`is-static ${month === m.month ? 'is-hl' : ''}`}>
                   <td>{MONTHS[m.month - 1].slice(0, 3)}</td>
                   {data.unitGroups.map(u => (
                     <td key={u.key} className="num">
@@ -483,10 +558,7 @@ export function TargetsView({
           </table>
         </div>
       </section>
-      <p className="po-fine">
-        Conversion rates are planning assumptions measured on each location’s trailing twelve months. Lead-to-trial
-        tracking should be checked against actuals every month in 2027.
-      </p>
+      <p className="po-fine">{CONVERSION_NOTE}</p>
     </div>
   );
 }
@@ -498,49 +570,75 @@ const whereText = (it: { studios?: 'core' | string[] }) =>
   !it.studios ? 'All' : it.studios === 'core' ? 'KC · BA · KH' : it.studios.map(s => SHORT[s] || s).join(' · ');
 const fmtDue = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 
-function offerKits(groups: BoardGroup[], month: number, year: number, loc?: string): ReqItem[] {
-  const creative = fmtDue(new Date(year, month - 1, 1 - 14));
-  return groups
-    .filter(g => g.month === month && (!loc || g.rows.some(r => r.studio === loc)))
-    .map(g => ({
-      item: `Offer kit: ${g.name}${g.alt ? ` (${g.alt})` : ''}`,
-      detail:
-        'Hero creative (IG 4:5 + Story 9:16), WhatsApp broadcast, email banner, desk card with T&Cs, trainer talking points. No prices on public creatives.',
-      owner: 'Marketing' as const,
-      due: creative,
-      studios: g.rows.length === 4 ? undefined : g.rows.map(r => r.studio),
-    }));
+/** One row for the whole month's offer kits, instead of one identical row per offer. */
+function offerKitRow(groups: BoardGroup[], month: number, year: number, loc?: string): ReqItem | null {
+  const list = groups.filter(g => g.month === month && (!loc || g.rows.some(r => r.studio === loc)));
+  if (!list.length) return null;
+  const where = new Set(list.flatMap(g => g.rows.map(r => r.studio)));
+  return {
+    item: `Offer kits × ${list.length}`,
+    detail: `One kit per offer: hero creative (IG 4:5 + Story 9:16), WhatsApp broadcast, email banner, desk card with T&Cs and trainer talking points. No prices on public creatives. Offers: ${list.map(g => g.name).join(', ')}.`,
+    owner: 'Marketing',
+    due: fmtDue(new Date(year, month - 1, 1 - 14)),
+    studios: where.size === 4 ? undefined : [...where],
+  };
+}
+function monthLists(month: number, year: number, groups: BoardGroup[], loc?: string) {
+  const p = REQUIREMENTS_2027.find(r => r.month === month)!;
+  const kit = offerKitRow(groups, month, year, loc);
+  return {
+    p,
+    acts: p.activations.filter(a => appliesTo(a, loc)),
+    ops: p.ops.filter(i => appliesTo(i, loc)),
+    col: [...(kit ? [kit] : []), ...p.collateral.filter(i => appliesTo(i, loc))],
+    offers: groups.filter(g => g.month === month && (!loc || g.rows.some(r => r.studio === loc))),
+  };
+}
+const reqRows = (xs: ReqItem[]) => xs.map(i => [i.item, i.detail, i.owner, i.due, whereText(i)]);
+
+function monthSections(month: number, year: number, groups: BoardGroup[], loc?: string, prefix = '') {
+  const { acts, ops, col, offers } = monthLists(month, year, groups, loc);
+  return [
+    { heading: `${prefix}What we're running`, bullets: acts.map(a => `${a.name} (${a.when}): ${a.what}`) },
+    {
+      heading: `${prefix}Offers live`,
+      table: {
+        head: ['Offer', 'Team name', 'The offer', 'Where'],
+        rows: offers.map(g => [g.name, g.alt, g.simple, g.rows.map(r => SHORT[r.studio]).join(' · ')]),
+      },
+    },
+    {
+      heading: `${prefix}Operational requirements`,
+      table: { head: ['Item', 'Detail', 'Owner', 'Due', 'Where'], rows: reqRows(ops) },
+    },
+    {
+      heading: `${prefix}Collateral`,
+      table: { head: ['Asset', 'Formats / detail', 'Owner', 'Due', 'Where'], rows: reqRows(col) },
+    },
+  ];
 }
 
 function monthEmail(month: number, year: number, groups: BoardGroup[], loc?: string): EmailDoc {
-  const p = REQUIREMENTS_2027.find(r => r.month === month)!;
-  const acts = p.activations.filter(a => appliesTo(a, loc));
-  const ops = p.ops.filter(i => appliesTo(i, loc));
-  const col = [...p.collateral.filter(i => appliesTo(i, loc)), ...offerKits(groups, month, year, loc)];
-  const offers = groups.filter(g => g.month === month && (!loc || g.rows.some(r => r.studio === loc)));
-  const reqRows = (xs: ReqItem[]) => xs.map(i => [i.item, i.detail, i.owner, i.due, whereText(i)]);
+  const { p, ops, col, offers } = monthLists(month, year, groups, loc);
+  const M = MONTHS[month - 1];
+  const firstDue = [...ops, ...col].map(i => i.due).sort()[0];
   return {
-    eyebrow: `Physique 57 · ${MONTHS[month - 1]} ${year} activation brief${loc ? ` · ${loc}` : ''}`,
-    title: `${MONTHS[month - 1]}: ${p.theme}`,
-    intro: `What we run in ${MONTHS[month - 1]}, what each studio needs in place, and the collateral to produce, with owners and due dates.`,
-    sections: [
-      { heading: 'Activations', bullets: acts.map(a => `${a.name} (${a.when}): ${a.what}`) },
-      {
-        heading: 'Offers live this month',
-        table: {
-          head: ['Offer', 'Team name', 'The offer', 'Locations'],
-          rows: offers.map(g => [g.name, g.alt, g.simple, g.rows.map(r => SHORT[r.studio]).join(' · ')]),
-        },
-      },
-      {
-        heading: 'Operational requirements',
-        table: { head: ['Item', 'Detail', 'Owner', 'Due', 'Where'], rows: reqRows(ops) },
-      },
-      {
-        heading: 'Collateral requirements',
-        table: { head: ['Asset', 'Formats / detail', 'Owner', 'Due', 'Where'], rows: reqRows(col) },
-      },
+    subject: `${M} ${year}: activations, ops and collateral${loc ? ` · ${loc}` : ''}`,
+    preheader: `${p.theme}: ${offers.length} offers, ${ops.length} ops items, ${col.length} collateral items.`,
+    eyebrow: `${M} ${year} activation brief${loc ? ` · ${loc}` : ''}`,
+    title: `${M}: ${p.theme}`,
+    opening: [
+      `${M} is “${p.theme}”. Below is everything we need in place to run it well: what we're running, the offers going live, the operational kit and the collateral, each with an owner and a due date.`,
+      `Please check your items and put the dates in your calendar now. If anything is at risk, tell me at least two weeks before it's due, not on the day. Design briefs need to land on time for us to launch on day one.`,
     ],
+    stats: [
+      ['Offers live', String(offers.length)],
+      ['Ops items', String(ops.length)],
+      ['Collateral', String(col.length)],
+      ['First due', firstDue || '—'],
+    ],
+    sections: monthSections(month, year, groups, loc),
+    closing: ['Let’s make this month run like clockwork.'],
   };
 }
 
@@ -565,7 +663,9 @@ function ReqTable({ items, kind }: { items: ReqItem[]; kind: 'ops' | 'col' }) {
                 <b>{i.item}</b>
               </td>
               <td>{i.detail}</td>
-              <td className="po-nowrap">{i.owner}</td>
+              <td className="po-nowrap">
+                <span className={`po-owner is-${i.owner.split(' ')[0].toLowerCase()}`}>{i.owner}</span>
+              </td>
               <td className="po-nowrap">{i.due}</td>
               <td className="po-nowrap">{whereText(i)}</td>
             </tr>
@@ -591,36 +691,32 @@ export function RequirementsView({
 }) {
   const months = REQUIREMENTS_2027.filter(p => month === null || p.month === month);
   const allEmail = (): EmailDoc => {
-    const docs = months.map(p => monthEmail(p.month, year, groups, loc));
+    if (months.length === 1) return monthEmail(months[0].month, year, groups, loc);
     return {
-      eyebrow: `Physique 57 · ${year} activation requirements${loc ? ` · ${loc}` : ''}`,
-      title: month ? docs[0].title : `${year}: month-wise operational and collateral requirements`,
-      intro: 'Activations, operational requirements and collateral for each month, with owners and due dates.',
-      sections: docs.flatMap(d => [
-        { heading: d.title, intro: '' },
-        ...d.sections.map(s => ({ ...s, heading: `${s.heading}` })),
-      ]),
+      subject: `${year} activation plan: month-wise ops and collateral${loc ? ` · ${loc}` : ''}`,
+      eyebrow: `${year} activation requirements${loc ? ` · ${loc}` : ''}`,
+      title: `${year}: what each month needs`,
+      opening: [
+        `Here is the full ${year} activation plan, month by month: what we're running, the offers going live, the operational kit and the collateral, each with an owner and a due date.`,
+        'Please block the due dates in your calendars now. I will send each month again as its own brief about six weeks ahead.',
+      ],
+      sections: months.flatMap(p => monthSections(p.month, year, groups, loc, `${MONTHS[p.month - 1]} · `)),
+      closing: ['If anything here doesn’t work for your studio, tell me early and we’ll fix it together.'],
     };
   };
   return (
     <div className="po-reqs">
       <div className="po-sectionbar">
         <p className="po-sugintro">
-          Operational items cover physical kit, events, capacity and staffing. Each planned offer also gets an offer kit
-          (creative, WhatsApp, email, desk card, trainer talking points), due two weeks before the month.
+          Ops covers physical kit, events, capacity and staffing. Each month's offer kits are grouped into a single
+          collateral row, due two weeks before the month.
         </p>
         <div className="po-sectionbar-right">
-          <CopyEmailButton
-            toast={toast}
-            label={month ? 'Copy this month as email' : 'Copy all months as email'}
-            build={allEmail}
-          />
+          <CopyEmailButton toast={toast} label={month ? 'Email: this month' : 'Email: all months'} build={allEmail} />
         </div>
       </div>
       {months.map(p => {
-        const acts = p.activations.filter(a => appliesTo(a, loc));
-        const ops = p.ops.filter(i => appliesTo(i, loc));
-        const col = [...p.collateral.filter(i => appliesTo(i, loc)), ...offerKits(groups, p.month, year, loc)];
+        const { acts, ops, col } = monthLists(p.month, year, groups, loc);
         return (
           <section key={p.month} className={`po-reqmonth ${p.month === 4 ? 'is-anniv' : ''}`}>
             <header>
@@ -632,7 +728,7 @@ export function RequirementsView({
               <span className="po-msum">
                 {ops.length} ops · {col.length} collateral
               </span>
-              <CopyEmailButton toast={toast} build={() => monthEmail(p.month, year, groups, loc)} />
+              <CopyEmailButton toast={toast} label="Email" build={() => monthEmail(p.month, year, groups, loc)} />
             </header>
             <div className="po-acts">
               {acts.map(a => (
@@ -645,7 +741,7 @@ export function RequirementsView({
             </div>
             <h4 className="po-reqh">Operational requirements</h4>
             <ReqTable items={ops} kind="ops" />
-            <h4 className="po-reqh">Collateral requirements</h4>
+            <h4 className="po-reqh">Collateral</h4>
             <ReqTable items={col} kind="col" />
           </section>
         );
@@ -654,24 +750,29 @@ export function RequirementsView({
   );
 }
 
-/* Offer email copy, used by the offer sheet. */
+/* Offer brief email, used by the offer sheet. */
 export function offerEmail(
   g: BoardGroup & { headline: string; benefit: string; objective: string; audience: string; rules: string },
   year: number,
 ): EmailDoc {
+  const M = MONTHS[g.month - 1];
   return {
-    eyebrow: `Physique 57 · ${MONTHS[g.month - 1]} ${year} offer`,
-    title: `${g.name}${g.alt ? ` (${g.alt})` : ''}`,
-    intro: g.headline ? `“${g.headline}”` : undefined,
+    subject: `${g.name}: offer brief for ${M} ${year}`,
+    preheader: g.simple || g.headline,
+    eyebrow: `${M} ${year} offer brief`,
+    title: g.alt ? `${g.name} (${g.alt})` : g.name,
+    opening: [
+      `Sharing the brief for ${g.name}${g.alt ? `, our ${g.alt.toLowerCase()}` : ''}, live in ${M}${g.when ? ` (${g.when})` : ''}. Please make sure the desk and trainers know it inside out before launch: what it is, who it's for, and what it isn't.`,
+    ],
+    stats: [
+      ['Planned buyers', int(g.rows.reduce((n, r) => n + r.buyers, 0))],
+      ['Planned revenue', lakh(g.rows.reduce((n, r) => n + r.revenue, 0))],
+      ['Locations', g.rows.length === 4 ? 'All four' : g.rows.map(r => SHORT[r.studio]).join(' · ')],
+    ],
     sections: [
-      { heading: 'The offer', intro: g.simple || g.benefit },
-      {
-        heading: 'Details',
-        pairs: [
-          ['Who it is for', g.audience || '—'],
-          ['When', g.when || '—'],
-        ],
-      },
+      { heading: 'The offer', callout: g.simple || g.benefit },
+      ...(g.headline ? [{ heading: 'The line we lead with', intro: `“${g.headline}”` }] : []),
+      { heading: 'Who it is for', intro: g.audience || '—' },
       {
         heading: 'By location',
         table: {
@@ -687,11 +788,11 @@ export function offerEmail(
         },
       },
       ...(g.benefit && g.benefit !== g.simple ? [{ heading: 'How it works', intro: g.benefit }] : []),
-      ...(g.objective ? [{ heading: 'Why we run it', intro: g.objective }] : []),
+      ...(g.objective ? [{ heading: 'Why we are running it', intro: g.objective }] : []),
       ...(g.rules ? [{ heading: 'Rules', intro: g.rules }] : []),
     ],
-    footer:
-      'One offer per purchase. No stacking with standing perks. Effective discount never above 25%, with extras valued at list price.',
+    closing: [
+      'One offer per purchase, no stacking with standing perks, and never above 25% effective. If a client pushes for more, the answer is a kind no.',
+    ],
   };
 }
-export { CopyEmailButton };
