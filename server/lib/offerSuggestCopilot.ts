@@ -42,8 +42,7 @@ const optionSchema = z.object({
         benefit: z.string(),
         prices: z.array(z.object({ studio: z.string(), price: z.number(), effective_discount: z.number() })),
       }),
-    )
-    .max(3),
+    ),
 });
 
 const SYSTEM = `You design offers for Physique 57 India's 2027 sales plan (premium barre, cycle and strength studios in Mumbai and Bengaluru). You receive one planned offer, with its terms at every location, the month's theme and commercial job, and sometimes a brief from the planner.
@@ -66,17 +65,18 @@ export async function aiOfferSuggestions(rows: SuggestOfferRow[], context: Sugge
   const client = await anthropicClient(90_000);
   const response = await client.messages.parse({
     model: COPILOT_MODEL,
-    max_tokens: 8000,
-    output_config: { effort: 'high', format: zodOutputFormat(optionSchema) },
+    max_tokens: 16000,
+    output_config: { effort: 'medium', format: zodOutputFormat(optionSchema) },
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: JSON.stringify({ context, offer: rows }) }],
   });
   if (response.stop_reason === 'refusal') throw new Error('Claude declined this request.');
+  if (response.stop_reason === 'max_tokens') throw new Error('the answer was cut off; try a shorter brief');
   const parsed = response.parsed_output;
   if (!parsed) throw new Error('Claude returned an answer that did not match the suggestion format.');
   const studios = new Map(rows.map(r => [r.studio, r]));
   // Validate every price line against the real rows: known location, positive, never above list, cap 25%.
-  return parsed.options.map(o => {
+  return parsed.options.slice(0, 3).map(o => {
     const prices: Record<string, [number, number]> = {};
     for (const p of o.prices) {
       const row = studios.get(p.studio);

@@ -161,7 +161,7 @@ export default function registerCopilotRoutes(app: Express) {
           : status === 429
             ? 'rate limit reached, try again in a minute'
             : error?.message || 'unknown error';
-        throw bodyError(`AI suggestions are unavailable right now: ${why}.`, 502);
+        throw bodyError(`AI suggestions are unavailable right now: ${String(why).replace(/\.+$/, '')}.`, 502);
       }
     }),
   );
