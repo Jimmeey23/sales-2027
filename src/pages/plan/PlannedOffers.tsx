@@ -1,25 +1,72 @@
 import React from 'react';
-import { ArrowUpRight, CalendarHeart, Plus, StickyNote, Tag, ChevronDown, Download, FileJson, FileSpreadsheet, FileText, Gift, Printer, KeyRound, RefreshCcw, Search, Sparkles, UserPlus, Users, X, Zap } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CalendarHeart,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Plus,
+  StickyNote,
+  Tag,
+  ChevronDown,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  Gift,
+  Printer,
+  KeyRound,
+  RefreshCcw,
+  Search,
+  Sparkles,
+  UserPlus,
+  Users,
+  X,
+  Zap,
+} from 'lucide-react';
 import { api } from '../../api';
 import { useApp } from '../../App';
 import { Loading } from '../../components/ui';
 import ReceiptOfferArt from '../../components/ReceiptOfferArt';
 import '../../styles/planned-offers.css';
+import { SUGGESTIONS, SUGGESTION_KIND_LABEL, type OfferSuggestion } from '../../data/offerSuggestions2027';
 
 /* Planned offers: every offer in the year's month plans, on one page. Same-named offers across
    locations are folded into one card with a per-location split, so the year reads as a set of
    ideas rather than 200 rows. Offer terms are edited in the month plans; quick notes and tags are
    edited right on the card and saved to every location's copy of the offer. */
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 const STUDIOS = ['Kemps Corner', 'Bandra', 'Kenkere House', 'Pop-up'];
 const SHORT: Record<string, string> = { 'Kemps Corner': 'KC', Bandra: 'BA', 'Kenkere House': 'KH', 'Pop-up': 'PU' };
 
 type Kind = 'new' | 'winback' | 'renewal' | 'early' | 'upsell' | 'flash' | 'referral' | 'other';
 const KINDS: Record<Kind, { label: string; brief: string; icon: React.ReactNode }> = {
   new: { label: 'New clients', brief: 'Turns a first class into a first purchase.', icon: <UserPlus size={14} /> },
-  winback: { label: 'Win-back', brief: 'Brings lapsed clients back on a committed plan.', icon: <RefreshCcw size={14} /> },
-  renewal: { label: 'Renewal', brief: 'Keeps members renewing, ideally on a longer plan.', icon: <CalendarHeart size={14} /> },
+  winback: {
+    label: 'Win-back',
+    brief: 'Brings lapsed clients back on a committed plan.',
+    icon: <RefreshCcw size={14} />,
+  },
+  renewal: {
+    label: 'Renewal',
+    brief: 'Keeps members renewing, ideally on a longer plan.',
+    icon: <CalendarHeart size={14} />,
+  },
   early: { label: 'Early renewal', brief: 'Pulls next months’ renewals into this one.', icon: <Sparkles size={14} /> },
   upsell: { label: 'Upsell', brief: 'Moves members to a bigger or longer product.', icon: <KeyRound size={14} /> },
   flash: { label: 'Flash', brief: 'A short, loud window that drives a spike.', icon: <Zap size={14} /> },
@@ -48,6 +95,7 @@ interface Group {
   tags: string[];
   month: number;
   name: string;
+  alt: string;
   kind: Kind;
   headline: string;
   simple: string;
@@ -60,17 +108,68 @@ interface Group {
   revenue: number;
   buyers: number;
   discount: number;
-  rows: { studio: string; price: number; buyers: number; revenue: number; discount: number }[];
+  rows: { id: number; studio: string; price: number; buyers: number; revenue: number; discount: number }[];
+  raw: any[];
+  sug: OfferSuggestion | null;
+  sugState: 'pending' | 'applied' | 'discarded' | null;
 }
 
+/* Suggestions: matched by "month|name" (or "*|name"), applied only when someone presses Apply.
+   Discard is a shared planning tag, so the whole team sees the same decision. */
+const DISCARD_TAG = 'Suggestion discarded';
+function suggestionFor(month: number, name: string) {
+  return SUGGESTIONS[`${month}|${name}`] || SUGGESTIONS[`*|${name}`] || null;
+}
+function suggestionBody(o: any, sug: OfferSuggestion) {
+  const body: any = {};
+  const mech = { ...(o.mechanics || {}) };
+  let mechChanged = false;
+  for (const [k, v] of Object.entries(sug.mech || {})) if (mech[k] !== v) (mech[k] = v), (mechChanged = true);
+  for (const [k, v] of Object.entries(sug.text || {}))
+    if ((o as any)[k] !== v) {
+      body[k] = v;
+      if (k === 'benefit') body.customerCopy = v;
+    }
+  const pr = sug.prices?.[o.studio];
+  if (pr) {
+    if (Number(o.expected_asp) !== pr[0]) body.expected_asp = pr[0];
+    if (Number(o.effective_discount) !== pr[1]) body.effective_discount = pr[1];
+  }
+  if (mechChanged) body.mechanics = mech;
+  return body;
+}
+const sugImpact = (g: Group) =>
+  g.rows.reduce((n, r) => {
+    const pr = g.sug?.prices?.[r.studio];
+    return pr ? n + (pr[0] - r.price) * r.buyers : n;
+  }, 0);
+const signedLakh = (n: number) => (Math.abs(n) < 500 ? '±₹0' : `${n > 0 ? '+' : '−'}${lakh(Math.abs(n))}`);
 
 type Row = Record<string, string | number>;
-const COLUMNS = ['Month', 'Offer', 'Type', 'Location', 'The offer', 'Who it is for', 'When', 'Price (₹)', 'Effective discount (%)', 'Buyers', 'Planned revenue (₹)', 'Full mechanics', 'Why we run it', 'Rules', 'The data behind it'];
+const COLUMNS = [
+  'Month',
+  'Offer',
+  'Team name',
+  'Type',
+  'Location',
+  'The offer',
+  'Who it is for',
+  'When',
+  'Price (₹)',
+  'Effective discount (%)',
+  'Buyers',
+  'Planned revenue (₹)',
+  'Full mechanics',
+  'Why we run it',
+  'Rules',
+  'The data behind it',
+];
 function exportRows(list: Group[]): Row[] {
   return list.flatMap(g =>
     g.rows.map(r => ({
       Month: MONTHS[g.month - 1],
       Offer: g.name,
+      'Team name': g.alt,
       Type: KINDS[g.kind].label,
       Location: r.studio,
       'The offer': g.simple,
@@ -102,15 +201,19 @@ async function exportAs(kind: 'xlsx' | 'csv' | 'md' | 'json' | 'pdf', list: Grou
     const csv = [COLUMNS.map(cell).join(','), ...rows.map(r => COLUMNS.map(c => cell(r[c])).join(','))].join('\n');
     return save(`${base}.csv`, new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
   }
-  if (kind === 'json') return save(`${base}.json`, new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }));
+  if (kind === 'json')
+    return save(`${base}.json`, new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }));
   if (kind === 'md') {
     const md = [`# ${base.replace(/-/g, ' ')}`, ''];
     for (const g of list) {
-      md.push(`## ${MONTHS[g.month - 1]} · ${g.name}`, '', `**${KINDS[g.kind].label}.** ${g.simple}`, '');
+      md.push(`## ${MONTHS[g.month - 1]} · ${g.name}`, '');
+      if (g.alt) md.push(`*Team name: ${g.alt}*`, '');
+      md.push(`**${KINDS[g.kind].label}.** ${g.simple}`, '');
       if (g.audience) md.push(`- **Who it is for:** ${g.audience}`);
       if (g.when) md.push(`- **When:** ${g.when}`);
       md.push('', '| Location | Price | Eff. | Buyers | Revenue |', '|---|---|---|---|---|');
-      for (const r of g.rows) md.push(`| ${r.studio} | ${inr(r.price)} | ${r.discount}% | ${r.buyers} | ${lakh(r.revenue)} |`);
+      for (const r of g.rows)
+        md.push(`| ${r.studio} | ${inr(r.price)} | ${r.discount}% | ${r.buyers} | ${lakh(r.revenue)} |`);
       md.push('', `**Full mechanics.** ${g.benefit}`, '');
       if (g.objective) md.push(`**Why we run it.** ${g.objective}`, '');
       if (g.rules) md.push(`**Rules.** ${g.rules}`, '');
@@ -121,7 +224,11 @@ async function exportAs(kind: 'xlsx' | 'csv' | 'md' | 'json' | 'pdf', list: Grou
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Planned offers', { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.columns = COLUMNS.map(c => ({ header: c, key: c, width: /mechanics|Why|data|Rules|The offer/.test(c) ? 60 : c === 'Offer' ? 34 : 16 }));
+  ws.columns = COLUMNS.map(c => ({
+    header: c,
+    key: c,
+    width: /mechanics|Why|data|Rules|The offer/.test(c) ? 60 : c === 'Offer' || c === 'Team name' ? 34 : 16,
+  }));
   rows.forEach(r => ws.addRow(r));
   ws.getRow(1).font = { bold: true };
   ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F1EC' } };
@@ -213,7 +320,12 @@ function CardMarks({
             <button type="button" className="po-tag-name" onClick={() => onTag(t)} title={`Show offers tagged “${t}”`}>
               {t}
             </button>
-            <button type="button" className="po-tag-x" aria-label={`Remove tag ${t}`} onClick={() => onSave({ tags: group.tags.filter(x => x !== t) })}>
+            <button
+              type="button"
+              className="po-tag-x"
+              aria-label={`Remove tag ${t}`}
+              onClick={() => onSave({ tags: group.tags.filter(x => x !== t) })}
+            >
               <X size={10} />
             </button>
           </span>
@@ -231,13 +343,15 @@ function CardMarks({
               onBlur={addTag}
               onKeyDown={e => {
                 if (e.key === 'Enter') addTag();
-                if (e.key === 'Escape') (setDraft(''), setAdding(false));
+                if (e.key === 'Escape') setDraft(''), setAdding(false);
               }}
             />
             <datalist id={listId}>
-              {allTags.filter(t => !group.tags.includes(t)).map(t => (
-                <option key={t} value={t} />
-              ))}
+              {allTags
+                .filter(t => !group.tags.includes(t))
+                .map(t => (
+                  <option key={t} value={t} />
+                ))}
             </datalist>
           </>
         ) : (
@@ -258,6 +372,393 @@ function CardMarks({
           aria-label={`Note for ${group.name}`}
         />
       </label>
+    </div>
+  );
+}
+
+/* Rules text: drop the "When:" line (shown separately) and the boilerplate every offer carries,
+   which the sheet states once in its footer instead. */
+const BOILERPLATE = /No stacking with standing perks\.?\s*Max effective discount 25%\.?/gi;
+function cleanRules(v: unknown): string {
+  return String(v || '')
+    .split('\n')
+    .filter(l => l && !/^When:/i.test(l))
+    .join(' ')
+    .replace(BOILERPLATE, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+const range = (xs: number[], f: (n: number) => string) => {
+  const v = xs.filter(n => Number.isFinite(n));
+  if (!v.length) return '—';
+  const lo = Math.min(...v),
+    hi = Math.max(...v);
+  return Math.round(lo * 10) === Math.round(hi * 10) ? f(lo) : `${f(lo)}–${f(hi)}`;
+};
+const tidyBenefit = (v: unknown) =>
+  String(v || '')
+    .replace(/^\s*How it works:\s*/i, '')
+    .trim();
+const pctTxt = (n: number) => `${Math.round(n * 10) / 10}%`;
+
+function briefText(g: Group, year: number) {
+  const lines = [
+    `*${g.name}*${g.alt ? ` (${g.alt})` : ''}`,
+    `${KINDS[g.kind].label} · ${MONTHS[g.month - 1]} ${year}`,
+    '',
+    `*The offer:* ${g.simple || g.benefit}`,
+  ];
+  if (g.audience) lines.push(`*Who it is for:* ${g.audience}`);
+  if (g.when) lines.push(`*When:* ${g.when}`);
+  lines.push('', '*By location*');
+  for (const r of g.rows)
+    lines.push(
+      `• ${r.studio}: ${r.price ? inr(r.price) : '—'} · ${pctTxt(r.discount)} eff. · ${r.buyers} buyers · ${r.revenue ? lakh(r.revenue) : '—'}`,
+    );
+  if (g.benefit && g.benefit !== g.simple) lines.push('', `*How it works:* ${g.benefit}`);
+  if (g.objective) lines.push('', `*Why we run it:* ${g.objective}`);
+  if (g.rules) lines.push('', `*Rules:* ${g.rules}`);
+  lines.push('', '_One offer per purchase. No stacking with standing perks. Max 25% effective discount._');
+  return lines.join('\n');
+}
+
+/* The offer sheet: a centred, print-ready brief for one offer, meant to be shared with the
+   studio teams as is. ← → step through the offers in view; Esc closes. */
+function OfferSheet({
+  group: g,
+  year,
+  theme,
+  list,
+  onPick,
+  onClose,
+  toast,
+  busy,
+  onApply,
+  onDiscard,
+  onRestore,
+}: {
+  group: Group;
+  year: number;
+  theme?: string;
+  list: Group[];
+  onPick: (g: Group) => void;
+  onClose: () => void;
+  toast: (msg: string, kind?: any) => void;
+  busy?: boolean;
+  onApply?: () => void;
+  onDiscard?: () => void;
+  onRestore?: () => void;
+}) {
+  const at = list.findIndex(x => x.key === g.key);
+  const prev = at > 0 ? list[at - 1] : null,
+    next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
+  const [copied, setCopied] = React.useState(false);
+  const body = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return;
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft' && prev) onPick(prev);
+      if (e.key === 'ArrowRight' && next) onPick(next);
+    };
+    window.addEventListener('keydown', k);
+    document.body.classList.add('po-sheet-open');
+    return () => {
+      window.removeEventListener('keydown', k);
+      document.body.classList.remove('po-sheet-open');
+    };
+  }, [prev, next, onPick, onClose]);
+  React.useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+    setCopied(false);
+  }, [g.key]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(briefText(g, year));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast('Copy failed: your browser blocked clipboard access.', 'error');
+    }
+  };
+  const tot = { buyers: g.rows.reduce((n, r) => n + r.buyers, 0), revenue: g.rows.reduce((n, r) => n + r.revenue, 0) };
+  return (
+    <div className="po-scrim" onClick={onClose}>
+      <div
+        className={`po-sheet po-k-${g.kind}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={g.name}
+        onClick={e => e.stopPropagation()}
+      >
+        <header className="po-sheet-head">
+          <div className="po-sheet-meta">
+            <span className="po-chip">
+              {KINDS[g.kind].icon}
+              {KINDS[g.kind].label}
+            </span>
+            <span className="po-sheet-when">
+              {MONTHS[g.month - 1]} {year}
+              {theme ? ` · ${theme}` : ''}
+            </span>
+          </div>
+          <button type="button" className="po-close" onClick={onClose} aria-label="Close">
+            <X size={16} />
+          </button>
+        </header>
+
+        <div className="po-sheet-body" ref={body}>
+          <div className="po-sheet-title">
+            <h3>{g.name}</h3>
+            {g.alt && (
+              <p className="po-alt">
+                <span>Team name</span>
+                {g.alt}
+              </p>
+            )}
+            {g.headline && <p className="po-quote">“{g.headline}”</p>}
+          </div>
+
+          {g.month === 4 && <ReceiptOfferArt name={g.name} />}
+
+          {g.sug && g.sugState === 'pending' && (
+            <section className={`po-sugpanel is-${g.sug.kind}`}>
+              <header>
+                <span className={`po-sugkind is-${g.sug.kind}`}>
+                  Suggested change · {SUGGESTION_KIND_LABEL[g.sug.kind]}
+                </span>
+                <span className="po-sugimpact">Revenue {signedLakh(sugImpact(g))}</span>
+              </header>
+              <p>{g.sug.why}</p>
+              {g.rows.some(r => g.sug!.prices?.[r.studio]) && (
+                <table className="po-split po-sugtable">
+                  <thead>
+                    <tr>
+                      <th>Location</th>
+                      <th>Price now</th>
+                      <th>Suggested</th>
+                      <th>Eff. now</th>
+                      <th>Suggested</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.rows
+                      .filter(r => g.sug!.prices?.[r.studio])
+                      .map(r => {
+                        const [p, d] = g.sug!.prices[r.studio];
+                        return (
+                          <tr key={r.studio}>
+                            <td>{r.studio}</td>
+                            <td>{inr(r.price)}</td>
+                            <td>
+                              <b>{inr(p)}</b>
+                            </td>
+                            <td>{pctTxt(r.discount)}</td>
+                            <td>
+                              <b>{pctTxt(d)}</b>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              )}
+              {g.sug.mech?.simple && g.sug.mech.simple !== g.simple && (
+                <p className="po-sugnew">
+                  <span>Suggested offer</span>
+                  {g.sug.mech.simple}
+                </p>
+              )}
+              {g.sug.text?.headline && g.sug.text.headline !== g.headline && (
+                <p className="po-sugnew">
+                  <span>Suggested headline</span>“{g.sug.text.headline}”
+                </p>
+              )}
+              {g.sug.text?.benefit && (
+                <details>
+                  <summary>Suggested full mechanics</summary>
+                  <p>{g.sug.text.benefit}</p>
+                </details>
+              )}
+              <div className="po-sugbtns">
+                <button type="button" className="po-btn is-ghost" disabled={busy} onClick={onDiscard}>
+                  Discard
+                </button>
+                <button type="button" className="po-btn" disabled={busy} onClick={onApply}>
+                  {busy ? 'Applying…' : 'Apply suggestion'}
+                </button>
+              </div>
+            </section>
+          )}
+          {g.sug && g.sugState === 'discarded' && (
+            <p className="po-sugnote-line">
+              A suggested change for this offer was discarded.{' '}
+              <button type="button" className="po-linkbtn" onClick={onRestore}>
+                Show it again
+              </button>
+            </p>
+          )}
+          {g.sug && g.sugState === 'applied' && (
+            <p className="po-sugnote-line">The suggested change has been applied.</p>
+          )}
+
+          <dl className="po-facts">
+            <div>
+              <dt>Planned revenue</dt>
+              <dd>{tot.revenue ? lakh(tot.revenue) : '—'}</dd>
+            </div>
+            <div>
+              <dt>Buyers</dt>
+              <dd>{tot.buyers || '—'}</dd>
+            </div>
+            <div>
+              <dt>Effective discount</dt>
+              <dd>
+                {range(
+                  g.rows.map(r => r.discount),
+                  pctTxt,
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Locations</dt>
+              <dd>{g.rows.length === 4 ? 'All four' : g.rows.map(r => SHORT[r.studio]).join(' · ')}</dd>
+            </div>
+          </dl>
+
+          <section className="po-offer">
+            <h5>
+              <Gift size={13} /> The offer
+            </h5>
+            <p>{g.simple || g.benefit}</p>
+          </section>
+
+          {(g.audience || g.when) && (
+            <div className="po-two">
+              {g.audience && (
+                <section>
+                  <h5>
+                    <Users size={13} /> Who it is for
+                  </h5>
+                  <p>{g.audience}</p>
+                </section>
+              )}
+              {g.when && (
+                <section>
+                  <h5>
+                    <CalendarHeart size={13} /> When
+                  </h5>
+                  <p>{g.when}</p>
+                </section>
+              )}
+            </div>
+          )}
+
+          <section className="po-table-wrap">
+            <h5>By location</h5>
+            <table className="po-split">
+              <thead>
+                <tr>
+                  <th>Location</th>
+                  <th>Price</th>
+                  <th>Eff. discount</th>
+                  <th>Buyers</th>
+                  <th>Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.rows.map(r => (
+                  <tr key={r.studio}>
+                    <td>{r.studio}</td>
+                    <td>{r.price ? inr(r.price) : '—'}</td>
+                    <td>
+                      <span className={`po-disc ${r.discount > 20 ? 'is-high' : ''}`}>{pctTxt(r.discount)}</span>
+                    </td>
+                    <td>{r.buyers}</td>
+                    <td>{r.revenue ? lakh(r.revenue) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+              {g.rows.length > 1 && (
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td />
+                    <td />
+                    <td>{tot.buyers}</td>
+                    <td>{tot.revenue ? lakh(tot.revenue) : '—'}</td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </section>
+
+          <div className="po-more">
+            {g.benefit && g.benefit !== g.simple && (
+              <section>
+                <h5>How it works</h5>
+                <p>{g.benefit}</p>
+              </section>
+            )}
+            {g.objective && (
+              <section>
+                <h5>Why we run it</h5>
+                <p>{g.objective}</p>
+              </section>
+            )}
+            {g.rules && (
+              <section>
+                <h5>Rules</h5>
+                <p>{g.rules}</p>
+              </section>
+            )}
+            {g.rationale && (
+              <section>
+                <h5>The evidence</h5>
+                <p>{g.rationale}</p>
+              </section>
+            )}
+          </div>
+          <p className="po-fine">
+            One offer per purchase. No stacking with standing perks. Effective discount never above 25%, with extras
+            valued at list price.
+          </p>
+        </div>
+
+        <footer className="po-sheet-foot">
+          <div className="po-step">
+            <button
+              type="button"
+              className="po-btn"
+              disabled={!prev}
+              onClick={() => prev && onPick(prev)}
+              aria-label="Previous offer"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span>
+              {at + 1} of {list.length}
+            </span>
+            <button
+              type="button"
+              className="po-btn"
+              disabled={!next}
+              onClick={() => next && onPick(next)}
+              aria-label="Next offer"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+          <div className="po-step">
+            <button type="button" className="po-btn" onClick={() => window.print()}>
+              <Printer size={14} /> Print
+            </button>
+            <button type="button" className="po-btn is-primary" onClick={copy}>
+              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy for WhatsApp'}
+            </button>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }
@@ -283,9 +784,41 @@ function useYearOffers(year: number) {
   return { rows, error, setRows };
 }
 
-export default function PlannedOffers({ themes }: { themes: Record<number, string> }) {
+type View = 'cards' | 'table' | 'calendar' | 'types' | 'locations' | 'suggestions';
+const VIEWS: [View, string][] = [
+  ['cards', 'Cards'],
+  ['table', 'Table'],
+  ['calendar', 'Calendar'],
+  ['types', 'By type'],
+  ['locations', 'By location'],
+  ['suggestions', 'Suggestions'],
+];
+const viewFromHash = (): View => {
+  const h = (typeof location !== 'undefined' ? location.hash : '').replace('#', '');
+  return (VIEWS.find(([v]) => v === h)?.[0] as View) || 'cards';
+};
+
+export default function PlannedOffers({
+  themes,
+  standalone = false,
+}: {
+  themes: Record<number, string>;
+  standalone?: boolean;
+}) {
   const { boot, studioId, year, toast } = useApp();
-  const studioName = boot.studios.find(s => s.id === studioId)?.name;
+  const [loc, setLoc] = React.useState<string>('');
+  const studioName = standalone ? loc || undefined : boot.studios.find(s => s.id === studioId)?.name;
+  const [view, setViewState] = React.useState<View>(standalone ? viewFromHash() : 'cards');
+  const setView = (v: View) => {
+    setViewState(v);
+    if (standalone) history.replaceState(null, '', `#${v}`);
+  };
+  React.useEffect(() => {
+    if (!standalone) return;
+    const f = () => setViewState(viewFromHash());
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, [standalone]);
   const { rows, error, setRows } = useYearOffers(year);
   const saveMarks = React.useCallback(
     async (g: Group, patch: { notes?: string; tags?: string[] }) => {
@@ -306,17 +839,53 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
         ),
       );
       try {
-        await Promise.all(g.ids.map(id => api(`/offers/${id}/planning`, { method: 'PATCH', body: JSON.stringify(body) })));
+        await Promise.all(
+          g.ids.map(id => api(`/offers/${id}/planning`, { method: 'PATCH', body: JSON.stringify(body) })),
+        );
       } catch (e: any) {
         toast(`Could not save: ${e?.message || e}`, 'error');
       }
     },
     [setRows, toast],
   );
+  const applySuggestion = async (g: Group) => {
+    if (!g.sug) return;
+    setBusy(g.key);
+    const updated = new Map<number, any>();
+    try {
+      for (const o of g.raw) {
+        const body = suggestionBody(o, g.sug);
+        if (!Object.keys(body).length) continue;
+        body.reason = 'Applied suggested change from Planned offers';
+        const after = await api(`/offers/${o.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+        updated.set(Number(o.id), {
+          ...o,
+          ...after,
+          studio: o.studio,
+          mechanics: typeof after.mechanics === 'string' ? JSON.parse(after.mechanics || '{}') : after.mechanics,
+        });
+      }
+      toast(`Applied the suggestion to ${g.name}.`, 'success');
+    } catch (e: any) {
+      toast(`Could not apply: ${e?.message || e}`, 'error');
+    } finally {
+      if (updated.size) setRows(prev => (prev || []).map(o => updated.get(Number(o.id)) || o));
+      setBusy(null);
+    }
+  };
+  const discardSuggestion = (g: Group) =>
+    saveMarks(g, { tags: [...g.tags.filter(t => t !== DISCARD_TAG), DISCARD_TAG] });
+  const restoreSuggestion = (g: Group) => saveMarks(g, { tags: g.tags.filter(t => t !== DISCARD_TAG) });
   const [month, setMonth] = React.useState<number | null>(null);
   const [kinds, setKinds] = React.useState<Set<Kind>>(new Set());
   const [q, setQ] = React.useState('');
-  const [open, setOpen] = React.useState<Group | null>(null);
+  const [openKey, setOpenKey] = React.useState<string | null>(null);
+  const setOpen = (g: Group | null) => setOpenKey(g ? g.key : null);
+  const [sortBy, setSortBy] = React.useState<{ k: 'month' | 'name' | 'revenue' | 'discount' | 'buyers'; dir: 1 | -1 }>({
+    k: 'month',
+    dir: 1,
+  });
+  const [busy, setBusy] = React.useState<string | null>(null);
 
   const groups = React.useMemo(() => {
     const map = new Map<string, Group>();
@@ -325,10 +894,7 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
       const key = `${o.month}|${o.name}`;
       let g = map.get(key);
       if (!g) {
-        const rules = String(o.redemption_conditions || '')
-          .split('\n')
-          .filter((l: string) => l && !/^When:/i.test(l))
-          .join(' ');
+        const rules = cleanRules(o.redemption_conditions);
         g = {
           key,
           ids: [],
@@ -336,11 +902,12 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
           tags: [],
           month: o.month,
           name: o.name,
+          alt: String(o.mechanics?.altName || ''),
           kind: kindOf(o),
           headline: o.headline || '',
           simple: o.mechanics?.simple || '',
           objective: o.objective || '',
-          benefit: o.benefit || '',
+          benefit: tidyBenefit(o.benefit),
           audience: o.audience || '',
           when: o.mechanics?.when || '',
           rules,
@@ -349,6 +916,9 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
           buyers: 0,
           discount: 0,
           rows: [],
+          raw: [],
+          sug: null,
+          sugState: null,
         };
         map.set(key, g);
       }
@@ -356,9 +926,10 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
       if (g.rows.length && STUDIOS.indexOf(o.studio) < Math.min(...g.rows.map(r => STUDIOS.indexOf(r.studio)))) {
         Object.assign(g, {
           headline: o.headline || g.headline,
+          alt: o.mechanics?.altName || g.alt,
           simple: o.mechanics?.simple || g.simple,
           objective: o.objective || g.objective,
-          benefit: o.benefit || g.benefit,
+          benefit: tidyBenefit(o.benefit) || g.benefit,
           audience: o.audience || g.audience,
           when: o.mechanics?.when || g.when,
           rationale: o.rationale || g.rationale,
@@ -371,11 +942,24 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
         b = Number(o.target_purchases || 0);
       g.revenue += rev;
       g.buyers += b;
-      g.rows.push({ studio: o.studio, price: Number(o.expected_asp || 0), buyers: b, revenue: rev, discount: Number(o.effective_discount || 0) });
+      g.raw.push(o);
+      g.rows.push({
+        id: Number(o.id),
+        studio: o.studio,
+        price: Number(o.expected_asp || 0),
+        buyers: b,
+        revenue: rev,
+        discount: Number(o.effective_discount || 0),
+      });
     }
     for (const g of map.values()) {
       g.rows.sort((a, b) => STUDIOS.indexOf(a.studio) - STUDIOS.indexOf(b.studio));
       g.discount = Math.max(...g.rows.map(r => r.discount));
+      g.sug = suggestionFor(g.month, g.name);
+      if (g.sug) {
+        const done = g.raw.every(o => Object.keys(suggestionBody(o, g.sug!)).length === 0);
+        g.sugState = done ? 'applied' : g.tags.includes(DISCARD_TAG) ? 'discarded' : 'pending';
+      }
     }
     return [...map.values()].sort((a, b) => a.month - b.month || b.revenue - a.revenue);
   }, [rows, studioName]);
@@ -384,18 +968,55 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
     g =>
       (month === null || g.month === month) &&
       (kinds.size === 0 || kinds.has(g.kind)) &&
-      (!q || `${g.name} ${g.headline} ${g.benefit} ${g.audience} ${g.notes} ${g.tags.join(' ')}`.toLowerCase().includes(q.toLowerCase())),
+      (!q ||
+        `${g.name} ${g.alt} ${g.headline} ${g.benefit} ${g.audience} ${g.notes} ${g.tags.join(' ')}`
+          .toLowerCase()
+          .includes(q.toLowerCase())),
   );
   const byMonth = MONTHS.map((_, i) => groups.filter(g => g.month === i + 1));
   const peak = Math.max(1, ...byMonth.map(m => m.reduce((n, g) => n + g.revenue, 0)));
   const total = groups.reduce((n, g) => n + g.revenue, 0);
   const allTags = React.useMemo(() => [...new Set(groups.flatMap(g => g.tags))].sort(), [groups]);
 
-  React.useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, []);
+  const open = openKey ? groups.find(g => g.key === openKey) || null : null;
+  const pendingAll = groups.filter(g => g.sugState === 'pending');
+  const sorted = [...shown].sort((a, b) => {
+    const k = sortBy.k;
+    const v =
+      k === 'name'
+        ? a.name.localeCompare(b.name)
+        : k === 'month'
+          ? a.month - b.month || b.revenue - a.revenue
+          : (a as any)[k] - (b as any)[k];
+    return v * sortBy.dir;
+  });
+  const sortHead = (k: typeof sortBy.k, label: string, num = false) => (
+    <th
+      className={num ? 'num' : ''}
+      aria-sort={sortBy.k === k ? (sortBy.dir === 1 ? 'ascending' : 'descending') : 'none'}
+    >
+      <button
+        type="button"
+        onClick={() => setSortBy(s => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : num ? -1 : 1 }))}
+      >
+        {label}
+        {sortBy.k === k ? (sortBy.dir === 1 ? ' ↑' : ' ↓') : ''}
+      </button>
+    </th>
+  );
+  const sugBadge = (g: Group) =>
+    g.sugState === 'pending' ? (
+      <span className={`po-sugbadge is-${g.sug!.kind}`} title={g.sug!.why}>
+        Suggestion
+      </span>
+    ) : null;
+  const priceRange = (g: Group) => {
+    const ps = g.rows.map(r => r.price).filter(Boolean);
+    if (!ps.length) return '—';
+    const lo = Math.min(...ps),
+      hi = Math.max(...ps);
+    return lo === hi ? inr(lo) : `${inr(lo)}–${inr(hi)}`;
+  };
 
   if (error) return <p className="po-empty">Could not load the offers: {error}</p>;
   if (!rows) return <Loading label="Gathering the year's offers…" />;
@@ -411,9 +1032,21 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
     <div className="po">
       <header className="po-head">
         <div>
-          <span className="po-eyebrow">{studioName || 'All four locations'} · {year}</span>
-          <h2>Planned offers</h2>
-          <p>Every offer in the {year} plan. Select one for the details.</p>
+          <span className="po-eyebrow">
+            {studioName || 'All four locations'} · {year}
+          </span>
+          <h2>{standalone ? `${year} Planned Offers` : 'Planned offers'}</h2>
+          <p>
+            Every offer in the {year} plan. Select one for the details.
+            {pendingAll.length > 0 && (
+              <>
+                {' '}
+                <button type="button" className="po-linkbtn" onClick={() => setView('suggestions')}>
+                  {pendingAll.length} suggested change{pendingAll.length === 1 ? '' : 's'} to review
+                </button>
+              </>
+            )}
+          </p>
         </div>
         <div className="po-head-right">
           <dl>
@@ -432,11 +1065,39 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
           </dl>
           <ExportMenu
             onPick={k =>
-              exportAs(k, shown, `p57-planned-offers-${year}${studioName ? '-' + studioName.toLowerCase().replace(/\s+/g, '-') : ''}${month ? '-' + MONTHS[month - 1].toLowerCase() : ''}`)
+              exportAs(
+                k,
+                shown,
+                `p57-planned-offers-${year}${studioName ? '-' + studioName.toLowerCase().replace(/\s+/g, '-') : ''}${month ? '-' + MONTHS[month - 1].toLowerCase() : ''}`,
+              )
             }
           />
         </div>
       </header>
+
+      <div className="po-viewbar">
+        <nav className="po-views" aria-label="View">
+          {VIEWS.map(([v, label]) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+              {label}
+              {v === 'suggestions' && pendingAll.length > 0 && <em>{pendingAll.length}</em>}
+            </button>
+          ))}
+        </nav>
+        {standalone && (
+          <label className="po-loc">
+            <span>Location</span>
+            <select value={loc} onChange={e => setLoc(e.target.value)}>
+              <option value="">All four</option>
+              {STUDIOS.map(s => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
 
       <div className="po-ribbon" role="tablist" aria-label="Months">
         <button type="button" className={month === null ? 'is-on' : ''} onClick={() => setMonth(null)}>
@@ -466,7 +1127,13 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
           {(Object.keys(KINDS) as Kind[])
             .filter(k => groups.some(g => g.kind === k))
             .map(k => (
-              <button key={k} type="button" className={`po-kind po-k-${k} ${kinds.has(k) ? 'is-on' : ''}`} onClick={() => toggle(k)} title={KINDS[k].brief}>
+              <button
+                key={k}
+                type="button"
+                className={`po-kind po-k-${k} ${kinds.has(k) ? 'is-on' : ''}`}
+                onClick={() => toggle(k)}
+                title={KINDS[k].brief}
+              >
                 {KINDS[k].icon}
                 {KINDS[k].label}
                 <em>{groups.filter(g => g.kind === k).length}</em>
@@ -479,157 +1146,358 @@ export default function PlannedOffers({ themes }: { themes: Record<number, strin
         </label>
       </div>
 
-      {MONTHS.map((m, i) => {
-        const list = shown.filter(g => g.month === i + 1);
-        if (!list.length) return null;
-        const rev = list.reduce((n, g) => n + g.revenue, 0);
-        return (
-          <section key={m} className={`po-month ${i === 3 ? 'is-anniv' : ''}`}>
-            <header>
-              <span className="po-mnum">{String(i + 1).padStart(2, '0')}</span>
-              <div>
-                <h3>{m}</h3>
-                {themes[i + 1] && <p>{themes[i + 1]}</p>}
-              </div>
-              <span className="po-msum">
-                {list.length} offers · {lakh(rev)}
-              </span>
-            </header>
-            <div className="po-grid">
-              {list.map((g, k) => (
-                <div
-                  key={g.key}
-                  role="button"
-                  tabIndex={0}
-                  className={`po-card po-k-${g.kind}`}
-                  style={{ animationDelay: `${k * 40}ms` }}
-                  onClick={() => setOpen(g)}
-                  onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), setOpen(g))}
-                >
-                  <span className="po-card-kind">
-                    {KINDS[g.kind].icon}
-                    {KINDS[g.kind].label}
-                  </span>
-                  <h4>{g.name}</h4>
-                  {(g.simple || g.headline) && <p className="po-card-line">{g.simple || g.headline}</p>}
-                  <div className="po-card-figs">
-                    <span>
-                      <b>{g.revenue ? lakh(g.revenue) : '—'}</b>
-                      <small>planned</small>
-                    </span>
-                    <span>
-                      <b>{g.buyers || '—'}</b>
-                      <small>buyers</small>
-                    </span>
-                    <span>
-                      <b>{g.discount ? `${Math.round(g.discount)}%` : '0%'}</b>
-                      <small>eff. disc.</small>
-                    </span>
-                  </div>
-                  <span className="po-dots">
-                    {STUDIOS.map(s => (
-                      <i key={s} className={g.rows.some(r => r.studio === s) ? 'on' : ''} title={s}>
-                        {SHORT[s]}
-                      </i>
-                    ))}
-                    <ArrowUpRight size={14} className="po-go" />
-                  </span>
-                  <CardMarks group={g} allTags={allTags} onSave={p => saveMarks(g, p)} onTag={setQ} />
+      {view === 'cards' &&
+        MONTHS.map((m, i) => {
+          const list = shown.filter(g => g.month === i + 1);
+          if (!list.length) return null;
+          const rev = list.reduce((n, g) => n + g.revenue, 0);
+          return (
+            <section key={m} className={`po-month ${i === 3 ? 'is-anniv' : ''}`}>
+              <header>
+                <span className="po-mnum">{String(i + 1).padStart(2, '0')}</span>
+                <div>
+                  <h3>{m}</h3>
+                  {themes[i + 1] && <p>{themes[i + 1]}</p>}
                 </div>
+                <span className="po-msum">
+                  {list.length} offers · {lakh(rev)}
+                </span>
+              </header>
+              <div className="po-grid">
+                {list.map((g, k) => (
+                  <div
+                    key={g.key}
+                    role="button"
+                    tabIndex={0}
+                    className={`po-card po-k-${g.kind}`}
+                    style={{ animationDelay: `${k * 40}ms` }}
+                    onClick={() => setOpen(g)}
+                    onKeyDown={e =>
+                      (e.key === 'Enter' || e.key === ' ') &&
+                      e.target === e.currentTarget &&
+                      (e.preventDefault(), setOpen(g))
+                    }
+                  >
+                    <span className="po-card-kind">
+                      {KINDS[g.kind].icon}
+                      {KINDS[g.kind].label}
+                      {sugBadge(g)}
+                    </span>
+                    <h4>{g.name}</h4>
+                    {g.alt && <p className="po-card-alt">{g.alt}</p>}
+                    {(g.simple || g.headline) && <p className="po-card-line">{g.simple || g.headline}</p>}
+                    <div className="po-card-figs">
+                      <span>
+                        <b>{g.revenue ? lakh(g.revenue) : '—'}</b>
+                        <small>planned</small>
+                      </span>
+                      <span>
+                        <b>{g.buyers || '—'}</b>
+                        <small>buyers</small>
+                      </span>
+                      <span>
+                        <b>{g.discount ? `${Math.round(g.discount)}%` : '0%'}</b>
+                        <small>eff. disc.</small>
+                      </span>
+                    </div>
+                    <span className="po-dots">
+                      {STUDIOS.map(s => (
+                        <i key={s} className={g.rows.some(r => r.studio === s) ? 'on' : ''} title={s}>
+                          {SHORT[s]}
+                        </i>
+                      ))}
+                      <ArrowUpRight size={14} className="po-go" />
+                    </span>
+                    <CardMarks group={g} allTags={allTags} onSave={p => saveMarks(g, p)} onTag={setQ} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+
+      {view === 'table' && shown.length > 0 && (
+        <div className="po-tablewrap">
+          <table className="po-table">
+            <thead>
+              <tr>
+                {sortHead('month', 'Month')}
+                {sortHead('name', 'Offer')}
+                <th>Type</th>
+                <th>Locations</th>
+                <th className="num">Price</th>
+                {sortHead('discount', 'Eff. disc.', true)}
+                {sortHead('buyers', 'Buyers', true)}
+                {sortHead('revenue', 'Revenue', true)}
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map(g => (
+                <tr
+                  key={g.key}
+                  className={`po-k-${g.kind}`}
+                  onClick={() => setOpen(g)}
+                  tabIndex={0}
+                  onKeyDown={e => e.key === 'Enter' && setOpen(g)}
+                >
+                  <td>{MONTHS[g.month - 1].slice(0, 3)}</td>
+                  <td>
+                    <b>{g.name}</b> {sugBadge(g)}
+                    {g.alt && <span className="po-sub">{g.alt}</span>}
+                  </td>
+                  <td>
+                    <span className="po-typedot">{KINDS[g.kind].label}</span>
+                  </td>
+                  <td className="po-nowrap">{g.rows.map(r => SHORT[r.studio]).join(' · ')}</td>
+                  <td className="num po-nowrap">{priceRange(g)}</td>
+                  <td className="num">
+                    <span className={`po-disc ${g.discount > 20 ? 'is-high' : ''}`}>{pctTxt(g.discount)}</span>
+                  </td>
+                  <td className="num">{g.buyers}</td>
+                  <td className="num">{g.revenue ? lakh(g.revenue) : '—'}</td>
+                </tr>
               ))}
-            </div>
-          </section>
-        );
-      })}
-      {!shown.length && <p className="po-empty">No offers match. Clear a filter or the search.</p>}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={6}>{shown.length} offers</td>
+                <td className="num">{shown.reduce((n, g) => n + g.buyers, 0)}</td>
+                <td className="num">{lakh(shown.reduce((n, g) => n + g.revenue, 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+
+      {view === 'calendar' && (
+        <div className="po-cal">
+          {MONTHS.map((m, i) => {
+            const list = shown.filter(g => g.month === i + 1);
+            if (month !== null && month !== i + 1) return null;
+            return (
+              <section key={m} className={`po-cm ${i === 3 ? 'is-anniv' : ''}`}>
+                <h3>
+                  {m}
+                  <small>{list.length ? lakh(list.reduce((n, g) => n + g.revenue, 0)) : ''}</small>
+                </h3>
+                {themes[i + 1] && <p className="po-cm-theme">{themes[i + 1]}</p>}
+                {list.length ? (
+                  list.map(g => (
+                    <button
+                      key={g.key}
+                      type="button"
+                      className={`po-calchip po-k-${g.kind}`}
+                      onClick={() => setOpen(g)}
+                      title={g.alt || g.name}
+                    >
+                      <span>{g.name}</span>
+                      {g.sugState === 'pending' && <i className="po-sugdot" aria-label="Has a suggestion" />}
+                      <small>{lakh(g.revenue)}</small>
+                    </button>
+                  ))
+                ) : (
+                  <p className="po-cm-empty">No offers match</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {view === 'types' && (
+        <div className="po-board">
+          {(Object.keys(KINDS) as Kind[])
+            .filter(k => shown.some(g => g.kind === k))
+            .map(k => {
+              const list = shown.filter(g => g.kind === k);
+              return (
+                <section key={k} className={`po-col po-k-${k}`}>
+                  <header>
+                    <b>{KINDS[k].label}</b>
+                    <small>
+                      {list.length} · {lakh(list.reduce((n, g) => n + g.revenue, 0))}
+                    </small>
+                  </header>
+                  {list.map(g => (
+                    <button key={g.key} type="button" className="po-mini" onClick={() => setOpen(g)}>
+                      <span className="po-mini-meta">
+                        <span>{MONTHS[g.month - 1].slice(0, 3)}</span>
+                        <span>{lakh(g.revenue)}</span>
+                      </span>
+                      <b>{g.name}</b>
+                      {g.alt && <span className="po-sub">{g.alt}</span>}
+                      <span className="po-mini-meta">
+                        <span>{g.rows.map(r => SHORT[r.studio]).join(' · ')}</span>
+                        <span className={`po-disc ${g.discount > 20 ? 'is-high' : ''}`}>{pctTxt(g.discount)}</span>
+                      </span>
+                      {sugBadge(g)}
+                    </button>
+                  ))}
+                </section>
+              );
+            })}
+        </div>
+      )}
+
+      {view === 'locations' && (
+        <div className="po-locgrid">
+          {STUDIOS.filter(s => !studioName || s === studioName).map(s => {
+            const list = shown.filter(g => g.rows.some(r => r.studio === s));
+            const rs = list.map(g => ({ g, r: g.rows.find(r => r.studio === s)! }));
+            return (
+              <section key={s} className="po-locbox">
+                <header>
+                  <h3>{s}</h3>
+                  <small>
+                    {list.length} offers · {lakh(rs.reduce((n, x) => n + x.r.revenue, 0))}
+                  </small>
+                </header>
+                <div className="po-tablewrap is-inner">
+                  <table className="po-table">
+                    <thead>
+                      <tr>
+                        <th>Month</th>
+                        <th>Offer</th>
+                        <th className="num">Price</th>
+                        <th className="num">Eff.</th>
+                        <th className="num">Buyers</th>
+                        <th className="num">Revenue</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rs.map(({ g, r }) => (
+                        <tr
+                          key={g.key}
+                          onClick={() => setOpen(g)}
+                          tabIndex={0}
+                          onKeyDown={e => e.key === 'Enter' && setOpen(g)}
+                        >
+                          <td>{MONTHS[g.month - 1].slice(0, 3)}</td>
+                          <td>
+                            {g.name} {sugBadge(g)}
+                          </td>
+                          <td className="num">{r.price ? inr(r.price) : '—'}</td>
+                          <td className="num">
+                            <span className={`po-disc ${r.discount > 20 ? 'is-high' : ''}`}>{pctTxt(r.discount)}</span>
+                          </td>
+                          <td className="num">{r.buyers}</td>
+                          <td className="num">{r.revenue ? lakh(r.revenue) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {view === 'suggestions' && (
+        <div className="po-suglist">
+          <p className="po-sugintro">
+            Suggested changes to prices, perks and copy. Nothing changes until someone presses <b>Apply</b>.{' '}
+            <b>Discard</b> hides a suggestion for everyone; you can bring it back from the offer.
+          </p>
+          {shown.filter(g => g.sug && g.sugState !== 'applied').length === 0 && (
+            <p className="po-empty">No open suggestions for these filters.</p>
+          )}
+          {shown
+            .filter(g => g.sug && g.sugState !== 'applied')
+            .sort(
+              (a, b) => Number(a.sugState === 'discarded') - Number(b.sugState === 'discarded') || a.month - b.month,
+            )
+            .map(g => {
+              const newMax = Math.max(...g.rows.map(r => g.sug!.prices?.[r.studio]?.[1] ?? r.discount));
+              const imp = sugImpact(g);
+              return (
+                <article
+                  key={g.key}
+                  className={`po-sugrow po-k-${g.kind} ${g.sugState === 'discarded' ? 'is-discarded' : ''}`}
+                >
+                  <div className="po-sugrow-main">
+                    <span className={`po-sugkind is-${g.sug!.kind}`}>{SUGGESTION_KIND_LABEL[g.sug!.kind]}</span>
+                    <h4>
+                      <button type="button" className="po-linkbtn" onClick={() => setOpen(g)}>
+                        {g.name}
+                      </button>
+                      <small>
+                        {MONTHS[g.month - 1]} · {g.rows.map(r => SHORT[r.studio]).join(' · ')}
+                      </small>
+                    </h4>
+                    <p>{g.sug!.why}</p>
+                    {g.sug!.mech?.simple && (
+                      <p className="po-sugnew">
+                        <span>Suggested offer</span>
+                        {g.sug!.mech.simple}
+                      </p>
+                    )}
+                  </div>
+                  <div className="po-sugrow-side">
+                    <div className="po-sugnums">
+                      <span>
+                        <small>Eff. discount</small>
+                        <b>
+                          {pctTxt(g.discount)}
+                          {newMax !== g.discount && <> → {pctTxt(newMax)}</>}
+                        </b>
+                      </span>
+                      <span>
+                        <small>Revenue</small>
+                        <b>{signedLakh(imp)}</b>
+                      </span>
+                    </div>
+                    {g.sugState === 'discarded' ? (
+                      <div className="po-sugbtns">
+                        <span className="po-sugnote">Discarded</span>
+                        <button type="button" className="po-btn is-ghost" onClick={() => restoreSuggestion(g)}>
+                          Restore
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="po-sugbtns">
+                        <button
+                          type="button"
+                          className="po-btn is-ghost"
+                          disabled={busy === g.key}
+                          onClick={() => discardSuggestion(g)}
+                        >
+                          Discard
+                        </button>
+                        <button
+                          type="button"
+                          className="po-btn"
+                          disabled={busy === g.key}
+                          onClick={() => applySuggestion(g)}
+                        >
+                          {busy === g.key ? 'Applying…' : 'Apply'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+        </div>
+      )}
+      {!shown.length && view !== 'suggestions' && (
+        <p className="po-empty">No offers match. Clear a filter or the search.</p>
+      )}
 
       {open && (
-        <div className="po-scrim" onClick={() => setOpen(null)}>
-          <aside className={`po-drawer po-k-${open.kind}`} role="dialog" aria-label={open.name} onClick={e => e.stopPropagation()}>
-            <button type="button" className="po-close" onClick={() => setOpen(null)} aria-label="Close">
-              <X size={16} />
-            </button>
-            <span className="po-card-kind">
-              {KINDS[open.kind].icon}
-              {KINDS[open.kind].label} · {MONTHS[open.month - 1]} {year}
-            </span>
-            <h3>{open.name}</h3>
-            {open.headline && <p className="po-quote">“{open.headline}”</p>}
-            {open.month === 4 && <ReceiptOfferArt name={open.name} />}
-            <div className="po-brief">
-              <div className="po-short">
-                <h5>
-                  <Gift size={13} /> The offer
-                </h5>
-                <p>{open.simple || open.benefit}</p>
-              </div>
-              {open.audience && (
-                <div>
-                  <h5>
-                    <Users size={13} /> Who it is for
-                  </h5>
-                  <p>{open.audience}</p>
-                </div>
-              )}
-              {open.when && (
-                <div>
-                  <h5>
-                    <CalendarHeart size={13} /> When
-                  </h5>
-                  <p>{open.when}</p>
-                </div>
-              )}
-            </div>
-            <table className="po-split">
-              <thead>
-                <tr>
-                  <th>Location</th>
-                  <th>Price</th>
-                  <th>Eff.</th>
-                  <th>Buyers</th>
-                  <th>Revenue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {open.rows.map(r => (
-                  <tr key={r.studio}>
-                    <td>{r.studio}</td>
-                    <td>{r.price ? inr(r.price) : '—'}</td>
-                    <td>{r.discount}%</td>
-                    <td>{r.buyers}</td>
-                    <td>{r.revenue ? lakh(r.revenue) : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="po-more">
-              {open.benefit && (
-                <section>
-                  <h5>Full mechanics</h5>
-                  <p>{open.benefit}</p>
-                </section>
-              )}
-              {open.objective && (
-                <section>
-                  <h5>Why we run it</h5>
-                  <p>{open.objective}</p>
-                </section>
-              )}
-              {open.rules && (
-                <section>
-                  <h5>Rules</h5>
-                  <p>{open.rules}</p>
-                </section>
-              )}
-              {open.rationale && (
-                <section>
-                  <h5>The data behind it</h5>
-                  <p>{open.rationale}</p>
-                </section>
-              )}
-            </div>
-          </aside>
-        </div>
+        <OfferSheet
+          group={open}
+          year={year}
+          theme={themes[open.month]}
+          list={shown.length ? shown : groups}
+          onPick={setOpen}
+          onClose={() => setOpen(null)}
+          toast={toast}
+          busy={busy === open.key}
+          onApply={() => applySuggestion(open)}
+          onDiscard={() => discardSuggestion(open)}
+          onRestore={() => restoreSuggestion(open)}
+        />
       )}
     </div>
   );
