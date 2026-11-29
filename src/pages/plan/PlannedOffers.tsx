@@ -30,6 +30,7 @@ import { useApp } from '../../App';
 import { Loading } from '../../components/ui';
 import ReceiptOfferArt from '../../components/ReceiptOfferArt';
 import '../../styles/planned-offers.css';
+import { TargetsView, RequirementsView, CopyEmailButton, offerEmail } from './BoardSections';
 import { SUGGESTIONS, SUGGESTION_KIND_LABEL, type OfferSuggestion } from '../../data/offerSuggestions2027';
 
 /* Planned offers: every offer in the year's month plans, on one page. Same-named offers across
@@ -753,6 +754,7 @@ function OfferSheet({
             <button type="button" className="po-btn" onClick={() => window.print()}>
               <Printer size={14} /> Print
             </button>
+            <CopyEmailButton toast={toast} label="Copy as email" build={() => offerEmail(g, year)} />
             <button type="button" className="po-btn is-primary" onClick={copy}>
               {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy for WhatsApp'}
             </button>
@@ -784,13 +786,15 @@ function useYearOffers(year: number) {
   return { rows, error, setRows };
 }
 
-type View = 'cards' | 'table' | 'calendar' | 'types' | 'locations' | 'suggestions';
+type View = 'cards' | 'table' | 'calendar' | 'types' | 'locations' | 'targets' | 'requirements' | 'suggestions';
 const VIEWS: [View, string][] = [
   ['cards', 'Cards'],
   ['table', 'Table'],
   ['calendar', 'Calendar'],
   ['types', 'By type'],
   ['locations', 'By location'],
+  ['targets', 'Targets'],
+  ['requirements', 'Requirements'],
   ['suggestions', 'Suggestions'],
 ];
 const viewFromHash = (): View => {
@@ -1393,6 +1397,12 @@ export default function PlannedOffers({
         </div>
       )}
 
+      {view === 'targets' && <TargetsView year={year} loc={studioName} month={month} toast={toast} />}
+
+      {view === 'requirements' && (
+        <RequirementsView year={year} groups={groups} loc={studioName} month={month} toast={toast} />
+      )}
+
       {view === 'suggestions' && (
         <div className="po-suglist">
           <p className="po-sugintro">
@@ -1480,7 +1490,7 @@ export default function PlannedOffers({
             })}
         </div>
       )}
-      {!shown.length && view !== 'suggestions' && (
+      {!shown.length && !['suggestions', 'targets', 'requirements'].includes(view) && (
         <p className="po-empty">No offers match. Clear a filter or the search.</p>
       )}
 
