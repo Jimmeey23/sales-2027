@@ -102,6 +102,10 @@ const kindOf = (o: any): Kind => {
 const KIND_ORDER: Kind[] = ['new', 'winback', 'renewal', 'early', 'upsell', 'referral', 'other', 'flash'];
 const kindRank = (k: Kind) => KIND_ORDER.indexOf(k);
 
+/** The plain-English summary stored on the offer (mechanics.bullets). */
+const bulletsOf = (o: any): string[] =>
+  Array.isArray(o?.mechanics?.bullets) ? o.mechanics.bullets.map(String).filter(Boolean) : [];
+
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const lakh = (n: number) => `₹${(n / 100000).toLocaleString('en-IN', { maximumFractionDigits: 1 })}L`;
 
@@ -118,6 +122,7 @@ interface Group {
   simple: string;
   objective: string;
   benefit: string;
+  bullets: string[];
   audience: string;
   when: string;
   rules: string;
@@ -430,7 +435,7 @@ function briefText(g: Group, year: number) {
     `*${g.name}*${g.alt ? ` (${g.alt})` : ''}`,
     `${KINDS[g.kind].label} · ${MONTHS[g.month - 1]} ${year}`,
     '',
-    `*The offer:* ${g.simple || g.benefit}`,
+    ...(g.bullets.length ? ['*The offer:*', ...g.bullets.map(b => `• ${b}`)] : [`*The offer:* ${g.simple || g.benefit}`]),
   ];
   if (g.audience) lines.push(`*Who it is for:* ${g.audience}`);
   if (g.when) lines.push(`*When:* ${g.when}`);
@@ -777,7 +782,15 @@ function OfferSheet({
             <h5>
               <Gift size={13} /> The offer
             </h5>
-            <p>{g.simple || g.benefit}</p>
+            {g.bullets.length ? (
+              <ul className="po-offer-bullets">
+                {g.bullets.map(b => (
+                  <li key={b}>{b}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>{g.simple || g.benefit}</p>
+            )}
           </section>
 
           {(g.audience || g.when) && (
@@ -1150,6 +1163,7 @@ export default function PlannedOffers({
           simple: o.mechanics?.simple || '',
           objective: o.objective || '',
           benefit: tidyBenefit(o.benefit),
+          bullets: bulletsOf(o),
           audience: o.audience || '',
           when: o.mechanics?.when || '',
           rules,
@@ -1174,6 +1188,7 @@ export default function PlannedOffers({
           simple: o.mechanics?.simple || g.simple,
           objective: o.objective || g.objective,
           benefit: tidyBenefit(o.benefit) || g.benefit,
+          bullets: bulletsOf(o).length ? bulletsOf(o) : g.bullets,
           audience: o.audience || g.audience,
           when: o.mechanics?.when || g.when,
           rationale: o.rationale || g.rationale,
@@ -1510,8 +1525,16 @@ export default function PlannedOffers({
                     )}
                     <h4>{g.name}</h4>
                     {g.alt && <p className="po-card-alt">{g.alt}</p>}
-                    {(g.benefit || g.simple || g.headline) && (
-                      <p className="po-card-line">{g.benefit || g.simple || g.headline}</p>
+                    {g.bullets.length ? (
+                      <ul className="po-card-bullets">
+                        {g.bullets.map(b => (
+                          <li key={b}>{b}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      (g.benefit || g.simple || g.headline) && (
+                        <p className="po-card-line">{g.benefit || g.simple || g.headline}</p>
+                      )
                     )}
                     <dl className="po-card-facts">
                       {g.audience && (
