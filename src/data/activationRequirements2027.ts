@@ -190,7 +190,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     activations: [
       { name: "International Women's Day class", when: '8 Mar', what: 'Class with a guest speaker.' },
       { name: 'Platinum list reveal', when: '25 Mar', what: 'Names of every March renewer on the anniversary wall.' },
-      { name: 'Et Tu, Twenty? flash (15 Mar)', when: '15 Mar', what: '15-hour 20-class pack window.', studios: 'core' },
+      { name: 'Et Tu, Twenty? flash', when: '15 Mar', what: '15-hour 20-class pack window.', studios: 'core' },
       {
         name: 'April build month',
         when: 'All March',
@@ -586,8 +586,8 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         studios: 'core',
       },
       {
-        item: 'Strength Lab upgrade slots',
-        detail: 'Capacity held as the reward for 3-Month upgrades.',
+        item: 'Instalment sign-ups at the desk',
+        detail: 'Broke Baddie Bailout: 3-month instalment plan with card on file, plus the extra freeze, explained at the desk.',
         owner: 'Studio manager',
         due: '28 Jun',
         studios: ['Kemps Corner'],
@@ -791,6 +791,13 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         owner: 'Sales lead',
         due: '30 Sep',
         studios: ['Kemps Corner'],
+      },
+      {
+        item: 'New Identity Kits',
+        detail: 'Grip socks and a tote for Lazy Bastard Rehab returners on the 3-Month.',
+        owner: 'Operations',
+        due: '25 Sep',
+        studios: 'core',
       },
       {
         item: 'Diwali-week freeze + bonus classes',
