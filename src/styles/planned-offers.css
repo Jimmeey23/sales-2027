@@ -598,3 +598,45 @@
 .oc-bar.is-cont-l { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
 .oc-bar.is-cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
 .oc-bar .po-sugdot { flex: none; background: #fff; }
+/* Offer visuals in the sheet */
+.po-art { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.po-art figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.po-art a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--po-line); box-shadow: var(--po-shadow); }
+.po-art img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; transition: transform 0.25s; }
+.po-art a:hover img { transform: scale(1.03); }
+.po-art figcaption { font-size: 12px; color: var(--po-muted); line-height: 1.45; }
+@media (max-width: 560px) { .po-art { grid-template-columns: 1fr; } }
+
+/* CRM calendar inside Requirements */
+.po-crm-year { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--po-accent-soft); color: var(--po-accent); font-size: 13px; flex: 1 1 100%; }
+.po-crm { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; border-top: 1px dashed var(--po-line); }
+.po-crm > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.po-crm-sum { font-size: 12.5px; color: var(--po-muted); }
+.po-crm-sum b { color: var(--po-ink); }
+.po-crm-strip { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px; }
+.po-crm-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 8px; border-radius: 8px; background: var(--po-soft); min-width: 0; }
+.po-crm-day.is-we { background: color-mix(in srgb, var(--po-accent) 6%, var(--po-soft)); }
+.po-crm-day.has-send { background: var(--po-card); box-shadow: inset 0 0 0 1.5px var(--po-accent); }
+.po-crm-day span { font: 600 10.5px var(--font-sans, system-ui); color: var(--po-muted); font-variant-numeric: tabular-nums; }
+.po-crm-day.has-send span { color: var(--po-accent); }
+.po-crm-day div { display: flex; flex-direction: column; gap: 3px; min-height: 8px; }
+.po-crm-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #999; }
+.po-crm-dot.is-leads { background: #2f7d6d; }
+.po-crm-dot.is-lapsed { background: #6a4fb3; }
+.po-crm-dot.is-members { background: #b0476b; }
+.po-crm-dot.is-all { background: #c27a1f; border-radius: 2px; transform: rotate(45deg); }
+.po-crm-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--po-muted); }
+.po-crm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.po-crm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.po-crm-list li { display: grid; grid-template-columns: 52px 1fr; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--po-line); background: var(--po-card); }
+.po-crm-list li.is-alert { border-color: #e2b77a; background: #fffaf2; }
+.po-crm-date { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 8px; background: var(--po-accent-soft); color: var(--po-accent); padding: 4px 0; }
+.po-crm-list li.is-alert .po-crm-date { background: #fbeedd; color: #8a5512; }
+.po-crm-date b { font: 600 17px var(--font-sans, system-ui); line-height: 1; }
+.po-crm-date small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.po-crm-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.po-crm-body > b { font-size: 13.5px; }
+.po-crm-body > small { font-size: 12px; color: var(--po-muted); line-height: 1.45; }
+.po-crm-carries { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.po-crm-carries em { font-style: normal; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--po-soft); }
+@media (max-width: 760px) { .po-crm-strip { grid-template-columns: repeat(16, minmax(0, 1fr)); } }

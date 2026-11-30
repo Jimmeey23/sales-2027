@@ -4,6 +4,8 @@ import { api } from '../../api';
 import { useLoad } from '../../hooks';
 import { REQUIREMENTS_2027, type ReqItem } from '../../data/activationRequirements2027';
 import { copyEmail, type EmailDoc } from '../../lib/emailCopy';
+import { crmPlan, touchesPerPerson, AUDIENCE_LABEL, type CrmSend } from '../../lib/crmPlan';
+import { daysIn } from '../../lib/whenParse';
 
 /* Planning views of the shareable offers page: the sales-target breakdown and the month-wise
    operational and collateral requirements. Every block can be copied as an HTML email, written
@@ -44,6 +46,9 @@ export interface BoardGroup {
   simple: string;
   when: string;
   rows: { studio: string; price: number; buyers: number; revenue: number; discount: number }[];
+  start?: string | null;
+  end?: string | null;
+  audience?: string;
 }
 
 export function CopyEmailButton({
@@ -605,6 +610,28 @@ function monthLists(month: number, year: number, groups: BoardGroup[], loc?: str
 }
 const reqRows = (xs: ReqItem[]) => xs.map(i => [i.item, i.detail, i.owner, i.due, whereText(i)]);
 
+const crmFor = (month: number, year: number, groups: BoardGroup[], loc?: string) =>
+  crmPlan(
+    month,
+    year,
+    groups.map(g => ({
+      key: g.key,
+      month: g.month,
+      name: g.name,
+      kind: g.kind,
+      when: g.when,
+      start: g.start ?? null,
+      end: g.end ?? null,
+      rows: g.rows,
+      audience: g.audience,
+    })),
+    loc,
+  );
+const sendDay = (s: CrmSend, month: number) =>
+  s.day === null ? 'On the day' : `${s.day} ${MONTHS[month - 1].slice(0, 3)}`;
+const sendTo = (s: CrmSend) =>
+  s.audiences.length === 3 ? 'Everyone' : s.audiences.map(a => AUDIENCE_LABEL[a]).join(', ');
+
 function monthSections(month: number, year: number, groups: BoardGroup[], loc?: string, prefix = '') {
   const { acts, ops, col, offers } = monthLists(month, year, groups, loc);
   return [
@@ -624,6 +651,17 @@ function monthSections(month: number, year: number, groups: BoardGroup[], loc?: 
       heading: `${prefix}Collateral`,
       table: { head: ['Asset', 'Formats / detail', 'Owner', 'Due', 'Where'], rows: reqRows(col) },
     },
+    (() => {
+      const sends = crmFor(month, year, groups, loc);
+      return {
+        heading: `${prefix}CRM calendar`,
+        intro: `${sends.length} sends this month, and nobody gets more than ${touchesPerPerson(sends)}. WhatsApp and email go out together with the same message.`,
+        table: {
+          head: ['Date', 'Send', 'To', 'What it carries'],
+          rows: sends.map(s => [sendDay(s, month), s.title, sendTo(s), s.carries.join(', ')]),
+        },
+      };
+    })(),
   ];
 }
 
@@ -638,17 +676,96 @@ function monthEmail(month: number, year: number, groups: BoardGroup[], loc?: str
     title: `${M}: ${p.theme}`,
     opening: [
       `${M} is “${p.theme}”. Below is everything we need in place to run it well: what we're running, the offers going live, the operational kit and the collateral, each with an owner and a due date.`,
+      `I've kept the CRM to the minimum: one launch message per audience, a second only where an offer opens late or closes early, and alerts only for short windows.`,
       `Please check your items and put the dates in your calendar now. If anything is at risk, tell me at least two weeks before it's due, not on the day. Design briefs need to land on time for us to launch on day one.`,
     ],
     stats: [
       ['Offers live', String(offers.length)],
       ['Ops items', String(ops.length)],
       ['Collateral', String(col.length)],
+      ['CRM sends', String(crmFor(month, year, groups, loc).length)],
       ['First due', firstDue || '—'],
     ],
     sections: monthSections(month, year, groups, loc),
     closing: ['Let’s make this month run like clockwork.'],
   };
+}
+
+/* The month's CRM calendar: a day strip with every send marked, then the list of sends. */
+function CrmCalendar({ month, year, sends }: { month: number; year: number; sends: CrmSend[] }) {
+  const last = daysIn(year, month);
+  const first = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+  const per = touchesPerPerson(sends);
+  return (
+    <section className="po-crm">
+      <header>
+        <h4 className="po-reqh">CRM calendar</h4>
+        <span className="po-crm-sum">
+          <b>{sends.length}</b> sends · max <b>{per}</b> per person · WhatsApp + email together
+        </span>
+      </header>
+      <div className="po-crm-strip" role="list" aria-label="Sends by day">
+        {Array.from({ length: last }, (_, i) => {
+          const d = i + 1;
+          const today = sends.filter(s => s.day === d);
+          const dow = (first + i) % 7;
+          return (
+            <div
+              key={d}
+              role="listitem"
+              className={`po-crm-day ${dow > 4 ? 'is-we' : ''} ${today.length ? 'has-send' : ''}`}
+              title={today.map(s => `${s.title}: ${s.carries.join(', ')}`).join('\n')}
+            >
+              <span>{d}</span>
+              <div>
+                {today.map((s, k) => (
+                  <i
+                    key={k}
+                    className={`po-crm-dot is-${s.type} ${s.audiences.length === 3 ? 'is-all' : `is-${s.audiences[0]}`}`}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="po-crm-legend">
+        <span>
+          <i className="po-crm-dot is-leads" /> New leads
+        </span>
+        <span>
+          <i className="po-crm-dot is-lapsed" /> Lapsed
+        </span>
+        <span>
+          <i className="po-crm-dot is-members" /> Members
+        </span>
+        <span>
+          <i className="po-crm-dot is-all" /> All lists
+        </span>
+      </div>
+      <ol className="po-crm-list">
+        {sends.map((s, k) => (
+          <li key={k} className={`is-${s.type}`}>
+            <span className="po-crm-date">
+              <b>{s.day ?? '★'}</b>
+              <small>{s.day === null ? 'on the day' : MONTHS[month - 1].slice(0, 3)}</small>
+            </span>
+            <span className="po-crm-body">
+              <b>{s.title}</b>
+              <small>
+                To {sendTo(s)} · {s.why}
+              </small>
+              <span className="po-crm-carries">
+                {s.carries.map(c => (
+                  <em key={c}>{c}</em>
+                ))}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 function ReqTable({ items, kind }: { items: ReqItem[]; kind: 'ops' | 'col' }) {
@@ -716,6 +833,11 @@ export function RequirementsView({
   return (
     <div className="po-reqs">
       <div className="po-sectionbar">
+        <p className="po-crm-year">
+          CRM for the year:{' '}
+          <b>{REQUIREMENTS_2027.reduce((n, p) => n + crmFor(p.month, year, groups, loc).length, 0)}</b> sends in total,
+          kept to the minimum that still carries every offer and activation.
+        </p>
         <p className="po-sugintro">
           Ops covers physical kit, events, capacity and staffing. Each month's offer kits are grouped into a single
           collateral row, due two weeks before the month.
@@ -752,6 +874,7 @@ export function RequirementsView({
             <ReqTable items={ops} kind="ops" />
             <h4 className="po-reqh">Collateral</h4>
             <ReqTable items={col} kind="col" />
+            <CrmCalendar month={p.month} year={year} sends={crmFor(p.month, year, groups, loc)} />
           </section>
         );
       })}

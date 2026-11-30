@@ -3,20 +3,7 @@
    board calendar and its .ics feed so both show the same dates. Returns null when the text has
    no usable date; callers treat that as the whole month. */
 
-const ABBR: Record<string, number> = {
-  Jan: 1,
-  Feb: 2,
-  Mar: 3,
-  Apr: 4,
-  May: 5,
-  Jun: 6,
-  Jul: 7,
-  Aug: 8,
-  Sep: 9,
-  Oct: 10,
-  Nov: 11,
-  Dec: 12,
-};
+const ABBR: Record<string, number> = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 export const daysIn = (year: number, month: number) => new Date(year, month, 0).getDate();
 
 export function parseWhen(when: string, month: number, year: number): [number, number] | null {
@@ -30,6 +17,8 @@ export function parseWhen(when: string, month: number, year: number): [number, n
   }
   m = when.match(/(\d{1,2})\s*[–-]\s*(\d{1,2})\s+([A-Z][a-z]{2})/);
   if (m && ABBR[m[3]] === month) return [clamp(Number(m[1])), clamp(Number(m[2]))];
+  const by = when.match(/\bby\s+(\d{1,2})\s+([A-Z][a-z]{2})/i);
+  if (by && ABBR[by[2]] === month) return [1, clamp(Number(by[1]))];
   m = when.match(/From\s+(\d{1,2})\s+([A-Z][a-z]{2})/i);
   if (m && ABBR[m[2]] === month) return [clamp(Number(m[1])), last];
   m = when.match(/(\d{1,2})\s+([A-Z][a-z]{2})/);
