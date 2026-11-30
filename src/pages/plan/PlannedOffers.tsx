@@ -41,6 +41,7 @@ import {
   int as intTxt,
 } from './BoardSections';
 import OfferCalendar from './OfferCalendar';
+import { PublicBoardContext } from './BoardSections';
 import { SUGGESTIONS, SUGGESTION_KIND_LABEL, type OfferSuggestion } from '../../data/offerSuggestions2027';
 
 /* Planned offers: every offer in the year's month plans, on one page. Same-named offers across
@@ -455,6 +456,7 @@ function OfferSheet({
   onDiscard,
   onRestore,
   aiOptions = [],
+  readOnly = false,
   aiBusy,
   onAskAi,
   onApplyOption,
@@ -472,6 +474,7 @@ function OfferSheet({
   onDiscard?: () => void;
   onRestore?: () => void;
   aiOptions?: AiOption[];
+  readOnly?: boolean;
   aiBusy?: boolean;
   onAskAi?: (brief: string) => void;
   onApplyOption?: (o: AiOption) => void;
@@ -551,7 +554,7 @@ function OfferSheet({
 
           {g.month === 4 && <ReceiptOfferArt name={g.name} />}
 
-          {g.sug && g.sugState === 'pending' && (
+          {!readOnly && g.sug && g.sugState === 'pending' && (
             <section className={`po-sugpanel is-${g.sug.kind}`}>
               <header>
                 <span className={`po-sugkind is-${g.sug.kind}`}>
@@ -620,7 +623,7 @@ function OfferSheet({
               </div>
             </section>
           )}
-          {g.sug && g.sugState === 'discarded' && (
+          {!readOnly && g.sug && g.sugState === 'discarded' && (
             <p className="po-sugnote-line">
               A suggested change for this offer was discarded.{' '}
               <button type="button" className="po-linkbtn" onClick={onRestore}>
@@ -628,11 +631,11 @@ function OfferSheet({
               </button>
             </p>
           )}
-          {g.sug && g.sugState === 'applied' && (
+          {!readOnly && g.sug && g.sugState === 'applied' && (
             <p className="po-sugnote-line">The suggested change has been applied.</p>
           )}
 
-          {onAskAi && (
+          {onAskAi && !readOnly && (
             <section className={`po-ai ${aiOpen || aiOptions.length ? 'is-open' : ''}`}>
               <header>
                 <span className="po-ai-title">
@@ -891,10 +894,38 @@ function OfferSheet({
   );
 }
 
+/* Signed-in users copy the shareable, read-only link (opens without signing in). */
+function ShareLinkButton({ year, toast }: { year: number; toast: (m: string, k?: any) => void }) {
+  const [done, setDone] = React.useState(false);
+  return (
+    <button
+      type="button"
+      className="po-btn is-ghost"
+      title="Copies a read-only link that opens without signing in"
+      onClick={async () => {
+        try {
+          const r = await api(`/offers-board/share-link?year=${year}`);
+          await navigator.clipboard.writeText(r.url);
+          setDone(true);
+          setTimeout(() => setDone(false), 1800);
+        } catch (e: any) {
+          toast(`Could not copy the link: ${e?.message || e}`, 'error');
+        }
+      }}
+    >
+      {done ? <Check size={14} /> : <ArrowUpRight size={14} />} {done ? 'Link copied' : 'Copy share link'}
+    </button>
+  );
+}
+
 function useYearOffers(year: number) {
-  const [rows, setRows] = React.useState<any[] | null>(null);
+  const pub = React.useContext(PublicBoardContext);
+  const [rows, setRows] = React.useState<any[] | null>(
+    pub ? pub.offers.filter(o => o.month && STUDIOS.includes(o.studio)) : null,
+  );
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
+    if (pub) return;
     let live = true;
     (async () => {
       const all: any[] = [];
@@ -936,9 +967,11 @@ export default function PlannedOffers({
   standalone?: boolean;
 }) {
   const { boot, studioId, year, toast } = useApp();
+  const readOnly = Boolean(React.useContext(PublicBoardContext));
   const [loc, setLoc] = React.useState<string>('');
   const studioName = standalone ? loc || undefined : boot.studios.find(s => s.id === studioId)?.name;
   const [view, setViewState] = React.useState<View>(standalone ? viewFromHash() : 'cards');
+  if (readOnly && view === 'suggestions') setViewState('cards');
   const setView = (v: View) => {
     setViewState(v);
     if (standalone) history.replaceState(null, '', `#${v}`);
@@ -1166,7 +1199,7 @@ export default function PlannedOffers({
   const scope = scopeBreakdown(bd.data, studioName);
   const annualTarget = scope?.total.target || 0;
   const tPeak = Math.max(peak, ...(scope?.months.map(m => m.target) || [0]));
-  const pendingAll = groups.filter(g => g.sugState === 'pending');
+  const pendingAll = readOnly ? [] : groups.filter(g => g.sugState === 'pending');
   const sorted = [...shown].sort((a, b) => {
     const k = sortBy.k;
     const v =
@@ -1192,7 +1225,7 @@ export default function PlannedOffers({
     </th>
   );
   const sugBadge = (g: Group) =>
-    g.sugState === 'pending' ? (
+    !readOnly && g.sugState === 'pending' ? (
       <span className={`po-sugbadge is-${g.sug!.kind}`} title={g.sug!.why}>
         Suggestion
       </span>
@@ -1235,6 +1268,7 @@ export default function PlannedOffers({
             )}
           </p>
         </div>
+        {standalone && !readOnly && <ShareLinkButton year={year} toast={toast} />}
         <ExportMenu
           onPick={k =>
             exportAs(
@@ -1266,16 +1300,24 @@ export default function PlannedOffers({
           <b>{groups.length}</b>
           <small>{groups.reduce((n, g) => n + g.buyers, 0).toLocaleString('en-IN')} planned buyers</small>
         </div>
-        <div className="po-kpi">
-          <span>Suggestions</span>
-          <b>{pendingAll.length}</b>
-          <small>open to review</small>
-        </div>
+        {readOnly ? (
+          <div className="po-kpi">
+            <span>Locations</span>
+            <b>4</b>
+            <small>Mumbai and Bengaluru</small>
+          </div>
+        ) : (
+          <div className="po-kpi">
+            <span>Suggestions</span>
+            <b>{pendingAll.length}</b>
+            <small>open to review</small>
+          </div>
+        )}
       </div>
 
       <div className="po-viewbar">
         <nav className="po-views" aria-label="View">
-          {VIEWS.map(([v, label]) => (
+          {VIEWS.filter(([v]) => !readOnly || v !== 'suggestions').map(([v, label]) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
               {label}
               {v === 'suggestions' && pendingAll.length > 0 && <em>{pendingAll.length}</em>}
@@ -1450,7 +1492,7 @@ export default function PlannedOffers({
                       ))}
                       <ArrowUpRight size={14} className="po-go" />
                     </span>
-                    <CardMarks group={g} allTags={allTags} onSave={p => saveMarks(g, p)} onTag={setQ} />
+                    {!readOnly && <CardMarks group={g} allTags={allTags} onSave={p => saveMarks(g, p)} onTag={setQ} />}
                   </div>
                 ))}
               </div>
@@ -1618,7 +1660,7 @@ export default function PlannedOffers({
         <RequirementsView year={year} groups={groups} loc={studioName} month={month} toast={toast} />
       )}
 
-      {view === 'suggestions' && (
+      {view === 'suggestions' && !readOnly && (
         <div className="po-suglist">
           <p className="po-sugintro">
             Suggested changes to prices, perks and copy. Nothing changes until someone presses <b>Apply</b>.{' '}
@@ -1719,6 +1761,7 @@ export default function PlannedOffers({
           onClose={() => setOpen(null)}
           toast={toast}
           busy={busy === open.key}
+          readOnly={readOnly}
           onApply={() => applySuggestion(open)}
           aiOptions={aiOptions[open.key] || []}
           aiBusy={aiBusy === open.key}
