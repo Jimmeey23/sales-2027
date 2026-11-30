@@ -884,7 +884,7 @@ export function RequirementsView({
 
 /* Offer brief email, used by the offer sheet. */
 export function offerEmail(
-  g: BoardGroup & { headline: string; benefit: string; objective: string; audience: string; rules: string },
+  g: BoardGroup & { headline: string; benefit: string; bullets?: string[]; objective: string; audience: string; rules: string },
   year: number,
 ): EmailDoc {
   const M = MONTHS[g.month - 1];
@@ -902,7 +902,9 @@ export function offerEmail(
       ['Locations', g.rows.length === 4 ? 'All four' : g.rows.map(r => SHORT[r.studio]).join(' · ')],
     ],
     sections: [
-      { heading: 'The offer', callout: g.simple || g.benefit },
+      g.bullets?.length
+        ? { heading: 'The offer', bullets: g.bullets }
+        : { heading: 'The offer', callout: g.simple || g.benefit },
       ...(g.headline ? [{ heading: 'The line we lead with', intro: `“${g.headline}”` }] : []),
       { heading: 'Who it is for', intro: g.audience || '—' },
       {

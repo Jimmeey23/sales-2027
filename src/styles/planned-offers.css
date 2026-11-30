@@ -685,3 +685,11 @@
   .po-card.po-k-flash, .po-card.po-k-flash::after, .po-card.po-k-flash::before, .po-card.po-k-flash .po-flash-when, .po-card.po-k-flash .po-card-kind svg { animation: none; }
 }
 @media print { .po-card.po-k-flash, .po-card.po-k-flash::after { animation: none; } .po-card.po-k-flash::after { display: none; } }
+
+/* Plain-English bullet summary on cards and in the offer sheet */
+.po-card-bullets, .po-offer-bullets { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; flex: 1; }
+.po-card-bullets li, .po-offer-bullets li { position: relative; padding-left: 14px; font-size: 13px; line-height: 1.45; color: color-mix(in srgb, var(--po-ink) 82%, transparent); }
+.po-card-bullets li::before, .po-offer-bullets li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--k, var(--po-accent, #4b2e5c)); }
+.po-offer-bullets li { font-size: 14.5px; }
+.po-card.po-k-flash .po-card-bullets li { color: rgba(247, 238, 233, 0.86); }
+.po-card.po-k-flash .po-card-bullets li::before { background: #f2b544; }
