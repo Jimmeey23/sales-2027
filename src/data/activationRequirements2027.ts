@@ -102,7 +102,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     month: 2,
     theme: 'Red Flags, Green Flags',
     activations: [
-      { name: 'Stronger in 30 2.0', when: 'February (30 days)', what: 'Members-only 30-day challenge.' },
       { name: 'Green Flag Week', when: 'From 1 Feb', what: 'Love at First Plié 48-hour cards at every desk.' },
       { name: "Galentine's class", when: '13 Feb', what: 'Bring a friend free.' },
       {
@@ -118,12 +117,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
     ],
     ops: [
-      {
-        item: 'Stronger in 30 2.0 run sheet',
-        detail: 'Rules, daily check-in method at the desk, finisher reward and member-only sign-up list.',
-        owner: 'Studio manager',
-        due: '25 Jan',
-      },
       {
         item: 'Theme classes on the schedule',
         detail:
@@ -159,12 +152,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     ],
     collateral: [
       {
-        item: 'Stronger in 30 2.0 kit',
-        detail: 'Tracker card, leaderboard poster, Story template, finisher certificate.',
-        owner: 'Marketing',
-        due: '20 Jan',
-      },
-      {
         item: 'Green Flag 48-hour desk cards',
         detail: 'Card handed after the first class with the 48-hour deadline written on it.',
         owner: 'Marketing',
@@ -190,7 +177,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     activations: [
       { name: "International Women's Day class", when: '8 Mar', what: 'Class with a guest speaker.' },
       { name: 'Platinum list reveal', when: '25 Mar', what: 'Names of every March renewer on the anniversary wall.' },
-      { name: 'Et Tu, Twenty? flash (15 Mar)', when: '15 Mar', what: '15-hour 20-class pack window.', studios: 'core' },
+      { name: 'Et Tu, Twenty? flash', when: '15 Mar', what: '15-hour 20-class pack window.', studios: 'core' },
       {
         name: 'April build month',
         when: 'All March',
@@ -586,8 +573,8 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         studios: 'core',
       },
       {
-        item: 'Strength Lab upgrade slots',
-        detail: 'Capacity held as the reward for 3-Month upgrades.',
+        item: 'Instalment sign-ups at the desk',
+        detail: 'Broke Baddie Bailout: 3-month instalment plan with card on file, plus the extra freeze, explained at the desk.',
         owner: 'Studio manager',
         due: '28 Jun',
         studios: ['Kemps Corner'],
@@ -621,7 +608,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     month: 8,
     theme: 'The Excuse Amnesty',
     activations: [
-      { name: 'The Amazing Race 2.0', when: 'All August', what: 'Month-long individual race.' },
       { name: 'Bring-A-Victim Day', when: '1 Aug', what: 'Squad classes: members bring 2–3 first-timers free.' },
       { name: 'Amnesty Day', when: '9 Aug', what: 'Lapsed clients claim a free class back.' },
       { name: 'The Smug Window', when: '13–17 Aug', what: 'Annual with the 2028 price lock.', studios: 'core' },
@@ -639,12 +625,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
     ],
     ops: [
-      {
-        item: 'Amazing Race 2.0 course',
-        detail: 'Race rules, checkpoints across formats, standings board, prizes.',
-        owner: 'Studio manager',
-        due: '20 Jul',
-      },
       {
         item: 'Squad class capacity',
         detail: 'Saturday squad slots with room for 2–3 guests per member.',
@@ -673,12 +653,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
     ],
     collateral: [
-      {
-        item: 'Amazing Race 2.0 kit',
-        detail: 'Race map, standings board, Story templates, finisher medal art.',
-        owner: 'Marketing',
-        due: '15 Jul',
-      },
       {
         item: 'Blame Cards',
         detail: 'Card each buying friend sends to the group chat.',
@@ -791,6 +765,13 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         owner: 'Sales lead',
         due: '30 Sep',
         studios: ['Kemps Corner'],
+      },
+      {
+        item: 'New Identity Kits',
+        detail: 'Grip socks and a tote for Lazy Bastard Rehab returners on the 3-Month.',
+        owner: 'Operations',
+        due: '25 Sep',
+        studios: 'core',
       },
       {
         item: 'Diwali-week freeze + bonus classes',
