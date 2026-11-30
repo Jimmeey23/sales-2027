@@ -1,5 +1,15 @@
 import React from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Sparkles } from 'lucide-react';
+import {
+  Apple,
+  CalendarDays,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  LayoutGrid,
+  Sparkles,
+} from 'lucide-react';
+import { parseWhen } from '../../lib/whenParse';
 import { REQUIREMENTS_2027 } from '../../data/activationRequirements2027';
 import { int, lakh, pct, growth, type BMonth } from './BoardSections';
 
@@ -67,25 +77,7 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '
 const dayOf = (s: string) => Number(s.slice(8, 10));
 const monOf = (s: string) => Number(s.slice(5, 7));
 
-/** Reads an activation's "when" text into a day range inside the month, or null if it has no dates. */
-export function parseWhen(when: string, month: number, year: number): [number, number] | null {
-  const last = dim(year, month);
-  const clamp = (d: number) => Math.max(1, Math.min(last, d));
-  let m = when.match(/(\d{1,2})\s+([A-Z][a-z]{2})\w*\s*[–-]\s*(\d{1,2})\s+([A-Z][a-z]{2})/);
-  if (m) {
-    const a = ABBR[m[2]] === month ? Number(m[1]) : 1;
-    const b = ABBR[m[4]] === month ? Number(m[3]) : last;
-    return [clamp(a), clamp(b)];
-  }
-  m = when.match(/(\d{1,2})\s*[–-]\s*(\d{1,2})\s+([A-Z][a-z]{2})/);
-  if (m && ABBR[m[3]] === month) return [clamp(Number(m[1])), clamp(Number(m[2]))];
-  m = when.match(/From\s+(\d{1,2})\s+([A-Z][a-z]{2})/i);
-  if (m && ABBR[m[2]] === month) return [clamp(Number(m[1])), last];
-  m = when.match(/(\d{1,2})\s+([A-Z][a-z]{2})/);
-  if (m && ABBR[m[2]] === month) return [clamp(Number(m[1])), clamp(Number(m[1]))];
-  if (/^all\b|\(30 days\)|^[A-Z][a-z]+ \(/i.test(when)) return [1, last];
-  return null;
-}
+export { parseWhen };
 
 function rangeIn(g: CalGroup, month: number, year: number): [number, number] {
   const last = dim(year, month);
@@ -128,6 +120,8 @@ export default function OfferCalendar({
   kindsOn,
   onOpen,
   themes,
+  icsUrl,
+  scopeLabel,
 }: {
   groups: CalGroup[];
   year: number;
@@ -136,6 +130,8 @@ export default function OfferCalendar({
   kindsOn: Set<string>;
   onOpen: (key: string) => void;
   themes: Record<number, string>;
+  icsUrl?: string | null;
+  scopeLabel?: string;
 }) {
   const now = new Date();
   const todayMonth = now.getFullYear() === year ? now.getMonth() + 1 : 1;
@@ -198,6 +194,33 @@ export default function OfferCalendar({
         <button type="button" aria-pressed={mode === 'year'} onClick={() => setMode('year')}>
           <LayoutGrid size={14} /> Year
         </button>
+      </div>
+      <div className="oc-export" aria-label="Add this calendar to your calendar app">
+        {icsUrl ? (
+          <>
+            <a
+              className="oc-exp is-google"
+              href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(icsUrl.replace(/^https?:\/\//, 'webcal://'))}`}
+              target="_blank"
+              rel="noreferrer"
+              title={`Subscribe in Google Calendar${scopeLabel ? ` (${scopeLabel})` : ''}`}
+            >
+              <CalendarPlus size={14} /> Google Calendar
+            </a>
+            <a
+              className="oc-exp is-apple"
+              href={icsUrl.replace(/^https?:/, 'webcal:')}
+              title={`Subscribe in Apple Calendar${scopeLabel ? ` (${scopeLabel})` : ''}`}
+            >
+              <Apple size={14} /> Apple Calendar
+            </a>
+            <a className="oc-exp" href={icsUrl} download title="Download a .ics file for Outlook or any calendar">
+              <Download size={14} /> .ics
+            </a>
+          </>
+        ) : (
+          <span className="oc-exp is-wait">Preparing calendar link…</span>
+        )}
       </div>
     </div>
   );
@@ -294,17 +317,45 @@ export default function OfferCalendar({
   const list = visible.filter(
     g => g.month === month || (g.start && g.end && monOf(g.start) <= month && monOf(g.end) >= month),
   );
-  const full = list.filter(g => {
-    const [s, e] = rangeIn(g, month, year);
-    return s <= 1 && e >= last;
-  });
-  const partial = list.filter(g => !full.includes(g)).map(g => ({ g, r: rangeIn(g, month, year) }));
   const plan = REQUIREMENTS_2027.find(r => r.month === month);
-  const acts = (plan?.activations || []).map(a => ({ a, r: parseWhen(a.when, month, year) }));
-  const marked = acts.filter(x => x.r && x.r[1] - x.r[0] < 10) as {
-    a: (typeof acts)[number]['a'];
+  const acts = (plan?.activations || []).map(a => ({
+    a,
+    r: parseWhen(a.when, month, year) || ([1, last] as [number, number]),
+  }));
+  const marked = acts.filter(x => x.r[1] - x.r[0] < 10);
+  // Every offer and every activation is a bar in the grid. Longer items take the top lanes.
+  type Item = {
+    id: string;
+    label: string;
+    title: string;
     r: [number, number];
-  }[];
+    kind: string;
+    act: boolean;
+    key?: string;
+    sug?: boolean;
+  };
+  const items: Item[] = [
+    ...list.map(g => ({
+      id: g.key,
+      label: g.name,
+      title: `${g.name}${g.alt ? ` (${g.alt})` : ''} · ${g.when || 'All month'}`,
+      r: rangeIn(g, month, year),
+      kind: g.kind,
+      act: false,
+      key: g.key,
+      sug: g.sugState === 'pending',
+    })),
+    ...acts.map(x => ({
+      id: `act:${x.a.name}`,
+      label: x.a.name,
+      title: `${x.a.name} · ${x.a.when}: ${x.a.what}`,
+      r: x.r,
+      kind: 'act',
+      act: true,
+    })),
+  ]
+    .filter(it => it.r[1] >= 1 && it.r[0] <= last)
+    .sort((p, q) => q.r[1] - q.r[0] - (p.r[1] - p.r[0]) || p.r[0] - q.r[0] || Number(p.act) - Number(q.act));
   const cells = Math.ceil((first + last) / 7) * 7;
   const weeks = Array.from({ length: cells / 7 }, (_, w) => Array.from({ length: 7 }, (_, d) => w * 7 + d - first + 1));
   const t = targets?.[month - 1];
@@ -321,27 +372,15 @@ export default function OfferCalendar({
       {toolbar}
       <div className="oc-body">
         <div className="oc-main">
-          {full.length > 0 && (
-            <div className="oc-allmonth">
-              <span className="oc-allmonth-label">All month</span>
-              <div>
-                {full.map(g => (
-                  <button
-                    key={g.key}
-                    type="button"
-                    className={`oc-pill po-k-${g.kind} ${hover === g.key ? 'is-hover' : ''}`}
-                    onMouseEnter={() => setHover(g.key)}
-                    onMouseLeave={() => setHover(null)}
-                    onClick={() => onOpen(g.key)}
-                    title={g.alt || g.name}
-                  >
-                    {g.name}
-                    {g.sugState === 'pending' && <i className="po-sugdot" aria-label="Has a suggestion" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="oc-legend">
+            <span>
+              <i className="is-offer" /> Offer
+            </span>
+            <span>
+              <i className="is-act" /> Activation
+            </span>
+            <span className="oc-legend-note">{items.length} items this month · click an offer for its details</span>
+          </div>
           <div className="oc-grid" role="grid" aria-label={`${MONTHS[month - 1]} ${year}`}>
             <div className="oc-dow" role="row">
               {DOW.map((d, i) => (
@@ -353,10 +392,10 @@ export default function OfferCalendar({
             {weeks.map((days, w) => {
               const wStart = days[0],
                 wEnd = days[6];
-              const segs = partial
-                .filter(({ r }) => r[0] <= wEnd && r[1] >= wStart && r[1] >= 1 && r[0] <= last)
-                .map(({ g, r }) => ({ g, s: Math.max(r[0], wStart, 1), e: Math.min(r[1], wEnd, last) }))
-                .sort((a, b) => a.s - b.s || b.e - b.s - (a.e - a.s));
+              const segs = items
+                .filter(it => it.r[0] <= wEnd && it.r[1] >= wStart)
+                .map(it => ({ it, s: Math.max(it.r[0], wStart, 1), e: Math.min(it.r[1], wEnd, last) }))
+                .filter(sg => sg.s <= sg.e);
               const lanes: number[] = [];
               const placed = segs.map(sg => {
                 let lane = lanes.findIndex(endAt => endAt < sg.s);
@@ -373,7 +412,6 @@ export default function OfferCalendar({
                 >
                   {days.map((d, i) => {
                     const inMonth = d >= 1 && d <= last;
-                    const dayActs = inMonth ? marked.filter(x => d >= x.r[0] && d <= x.r[1]) : [];
                     return (
                       <div
                         key={i}
@@ -384,38 +422,35 @@ export default function OfferCalendar({
                         <span className="oc-num">
                           {inMonth ? d : d < 1 ? dim(year, month - 1 || 12) + d : d - last}
                         </span>
-                        {dayActs.slice(0, 2).map(x => (
-                          <span
-                            key={x.a.name}
-                            className={`oc-act ${x.r[0] === d ? 'is-start' : ''}`}
-                            title={`${x.a.name}: ${x.a.what}`}
-                          >
-                            {x.r[0] === d || i === 0 ? x.a.name : ''}
-                          </span>
-                        ))}
-                        {dayActs.length > 2 && <span className="oc-more">+{dayActs.length - 2}</span>}
                       </div>
                     );
                   })}
-                  {placed.map(({ g, s, e, lane }) => {
-                    const col = ((s + first - 1) % 7) + 1;
+                  {placed.map(({ it, s: st, e, lane }) => {
+                    const col = ((st + first - 1) % 7) + 1;
+                    const startsHere = st === it.r[0];
+                    const endsHere = e === it.r[1];
                     return (
                       <button
-                        key={`${g.key}-${w}`}
+                        key={`${it.id}-${w}`}
                         type="button"
-                        className={`oc-bar po-k-${g.kind} ${hover === g.key ? 'is-hover' : ''}`}
+                        className={`oc-bar ${it.act ? 'is-act' : `po-k-${it.kind}`} ${hover === it.id ? 'is-hover' : ''} ${startsHere ? '' : 'is-cont-l'} ${endsHere ? '' : 'is-cont-r'}`}
                         style={
                           {
-                            gridColumn: `${col} / span ${e - s + 1}`,
+                            gridColumn: `${col} / span ${e - st + 1}`,
                             ['--lane' as string]: String(lane),
                           } as React.CSSProperties
                         }
-                        onMouseEnter={() => setHover(g.key)}
+                        onMouseEnter={() => setHover(it.id)}
                         onMouseLeave={() => setHover(null)}
-                        onClick={() => onOpen(g.key)}
-                        title={`${g.name}${g.alt ? ` (${g.alt})` : ''} · ${g.when}`}
+                        onClick={() => it.key && onOpen(it.key)}
+                        title={it.title}
+                        tabIndex={it.act ? -1 : 0}
                       >
-                        <span>{g.name}</span>
+                        <span>
+                          {it.act ? '◆ ' : ''}
+                          {it.label}
+                        </span>
+                        {it.sug && <i className="po-sugdot" aria-label="Has a suggestion" />}
                       </button>
                     );
                   })}
@@ -423,20 +458,6 @@ export default function OfferCalendar({
               );
             })}
           </div>
-          {acts.some(x => !x.r || x.r[1] - x.r[0] >= 10) && (
-            <div className="oc-long">
-              <span className="oc-allmonth-label">Running through the month</span>
-              <div>
-                {acts
-                  .filter(x => !x.r || x.r[1] - x.r[0] >= 10)
-                  .map(x => (
-                    <span key={x.a.name} className="oc-longact" title={x.a.what}>
-                      <b>{x.a.name}</b> {x.a.when}
-                    </span>
-                  ))}
-              </div>
-            </div>
-          )}
         </div>
 
         <aside className="oc-side" aria-label="Month at a glance">

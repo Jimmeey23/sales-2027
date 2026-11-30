@@ -58,7 +58,7 @@ export default function PublicOffersBoard({ shareKey }: { shareKey: string }) {
           <p className="po-empty">Loading the {YEAR} plan…</p>
         ) : (
           <AppContext.Provider value={app}>
-            <PublicBoardContext.Provider value={{ offers: data.offers, breakdown: data.breakdown }}>
+            <PublicBoardContext.Provider value={{ offers: data.offers, breakdown: data.breakdown, key: shareKey }}>
               <PlannedOffers themes={data.themes || {}} standalone />
             </PublicBoardContext.Provider>
           </AppContext.Provider>

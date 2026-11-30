@@ -577,3 +577,24 @@
 .po-ribbon button:first-child { justify-content: center; }
 .po-ribbon .is-on { background: var(--po-accent); }
 .ob-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: 10px; background: #1d1b1f; color: #fff; font: 500 13px var(--font-sans, system-ui); box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.4); }
+/* Calendar: export buttons, legend, activation bars */
+.oc-export { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; justify-content: flex-end; }
+@media (min-width: 1200px) { .oc-export { width: auto; } }
+.oc-exp { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--po-line); background: var(--po-card); color: var(--po-ink); text-decoration: none; font: 600 12.5px var(--font-sans, system-ui); white-space: nowrap; }
+.oc-exp:hover { background: var(--po-soft); }
+.oc-exp.is-google { border-color: #c7d7f5; background: #f2f6fe; color: #1a4fb4; }
+.oc-exp.is-apple { border-color: #d9d9de; background: #f6f6f7; color: #1d1d1f; }
+.oc-exp.is-wait { color: var(--po-muted); font-weight: 500; }
+.oc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--po-muted); padding: 0 4px; }
+.oc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.oc-legend i { width: 18px; height: 10px; border-radius: 3px; display: inline-block; }
+.oc-legend i.is-offer { background: linear-gradient(90deg, #2f7d6d, #b0476b); }
+.oc-legend i.is-act { background: repeating-linear-gradient(135deg, #fbeedd 0 4px, #f1d6ad 4px 8px); border: 1px solid #d9a35c; }
+.oc-legend-note { margin-left: auto; }
+.oc-week { grid-template-rows: 34px repeat(var(--lanes), 24px) 8px; }
+.oc-bar { display: flex; align-items: center; gap: 6px; height: 20px; }
+.oc-bar.is-act { background: repeating-linear-gradient(135deg, #fbeedd 0 6px, #f6e2c4 6px 12px); color: #7a4a0e; border: 1px solid #e2b77a; box-shadow: none; cursor: default; font-weight: 600; }
+.oc-bar.is-act:hover, .oc-bar.is-act.is-hover { filter: none; box-shadow: 0 2px 8px -4px #c27a1f; }
+.oc-bar.is-cont-l { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+.oc-bar.is-cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+.oc-bar .po-sugdot { flex: none; background: #fff; }
