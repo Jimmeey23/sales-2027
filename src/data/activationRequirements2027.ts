@@ -190,7 +190,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     activations: [
       { name: "International Women's Day class", when: '8 Mar', what: 'Class with a guest speaker.' },
       { name: 'Platinum list reveal', when: '25 Mar', what: 'Names of every March renewer on the anniversary wall.' },
-      { name: 'Ides of March flash', when: '15 Mar', what: '15-hour 20-class pack window.', studios: 'core' },
+      { name: 'Et Tu, Twenty? flash (15 Mar)', when: '15 Mar', what: '15-hour 20-class pack window.', studios: 'core' },
       {
         name: 'April build month',
         when: 'All March',
@@ -256,7 +256,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         studios: 'core',
       },
       {
-        item: 'Ides of March flash creatives',
+        item: 'Et Tu, Twenty? flash creatives',
         detail: 'Feed post, Story countdown, WhatsApp image (15 Mar).',
         owner: 'Marketing',
         due: '10 Mar',

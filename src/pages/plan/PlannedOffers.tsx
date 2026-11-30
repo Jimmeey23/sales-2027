@@ -98,6 +98,10 @@ const kindOf = (o: any): Kind => {
   return 'other';
 };
 
+/* Order inside a month: newcomers, then lapsed, then renewals; everything else after, flash sales last. */
+const KIND_ORDER: Kind[] = ['new', 'winback', 'renewal', 'early', 'upsell', 'referral', 'other', 'flash'];
+const kindRank = (k: Kind) => KIND_ORDER.indexOf(k);
+
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const lakh = (n: number) => `₹${(n / 100000).toLocaleString('en-IN', { maximumFractionDigits: 1 })}L`;
 
@@ -1200,7 +1204,9 @@ export default function PlannedOffers({
           tags.includes(APPLIED_TAG) || done ? 'applied' : tags.includes(DISCARD_TAG) ? 'discarded' : 'pending';
       }
     }
-    return [...map.values()].sort((a, b) => a.month - b.month || b.revenue - a.revenue);
+    return [...map.values()].sort(
+      (a, b) => a.month - b.month || kindRank(a.kind) - kindRank(b.kind) || b.revenue - a.revenue,
+    );
   }, [rows, studioName, allByKey]);
 
   const shown = groups.filter(
@@ -1228,7 +1234,7 @@ export default function PlannedOffers({
       k === 'name'
         ? a.name.localeCompare(b.name)
         : k === 'month'
-          ? a.month - b.month || b.revenue - a.revenue
+          ? a.month - b.month || kindRank(a.kind) - kindRank(b.kind) || b.revenue - a.revenue
           : (a as any)[k] - (b as any)[k];
     return v * sortBy.dir;
   });
@@ -1489,6 +1495,11 @@ export default function PlannedOffers({
                       {KINDS[g.kind].label}
                       {sugBadge(g)}
                     </span>
+                    {g.kind === 'flash' && g.when && (
+                      <span className="po-flash-when">
+                        <Zap size={12} /> {g.when}
+                      </span>
+                    )}
                     <h4>{g.name}</h4>
                     {g.alt && <p className="po-card-alt">{g.alt}</p>}
                     {(g.simple || g.headline) && <p className="po-card-line">{g.simple || g.headline}</p>}
