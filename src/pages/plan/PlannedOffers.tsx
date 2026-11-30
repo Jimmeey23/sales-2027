@@ -988,7 +988,12 @@ export default function PlannedOffers({
   const readOnly = Boolean(pubBoard);
   // The signed key behind the shareable link also signs the calendar feed (Google / Apple / .ics).
   const [boardKey, setBoardKey] = React.useState<string | null>(pubBoard?.key || null);
-  const [loc, setLoc] = React.useState<string>('');
+  // Kemps Corner's plan opens by default; ?loc=Bandra (or loc=all) in the link picks another view.
+  const [loc, setLoc] = React.useState<string>(() => {
+    const q = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('loc');
+    if (q === 'all') return '';
+    return q && STUDIOS.includes(q) ? q : 'Kemps Corner';
+  });
   const studioName = standalone ? loc || undefined : boot.studios.find(s => s.id === studioId)?.name;
   const [view, setViewState] = React.useState<View>(standalone ? viewFromHash() : 'cards');
   if (readOnly && view === 'suggestions') setViewState('cards');
