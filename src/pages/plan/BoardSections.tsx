@@ -139,7 +139,9 @@ function combined(locs: BLocation[]): BLocation {
   };
 }
 /** Supplied by the public, read-only board: the data arrives in one signed request instead of the API. */
-export const PublicBoardContext = React.createContext<{ offers: any[]; breakdown: BResponse } | null>(null);
+export const PublicBoardContext = React.createContext<{ offers: any[]; breakdown: BResponse; key?: string } | null>(
+  null,
+);
 export function useBreakdown(year: number) {
   const pub = React.useContext(PublicBoardContext);
   const live = useLoad<BResponse>(

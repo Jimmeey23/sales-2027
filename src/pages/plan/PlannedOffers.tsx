@@ -967,7 +967,10 @@ export default function PlannedOffers({
   standalone?: boolean;
 }) {
   const { boot, studioId, year, toast } = useApp();
-  const readOnly = Boolean(React.useContext(PublicBoardContext));
+  const pubBoard = React.useContext(PublicBoardContext);
+  const readOnly = Boolean(pubBoard);
+  // The signed key behind the shareable link also signs the calendar feed (Google / Apple / .ics).
+  const [boardKey, setBoardKey] = React.useState<string | null>(pubBoard?.key || null);
   const [loc, setLoc] = React.useState<string>('');
   const studioName = standalone ? loc || undefined : boot.studios.find(s => s.id === studioId)?.name;
   const [view, setViewState] = React.useState<View>(standalone ? viewFromHash() : 'cards');
@@ -983,6 +986,12 @@ export default function PlannedOffers({
     return () => window.removeEventListener('hashchange', f);
   }, [standalone]);
   const { rows, error, setRows } = useYearOffers(year);
+  React.useEffect(() => {
+    if (boardKey || readOnly || view !== 'calendar') return;
+    api(`/offers-board/share-link?year=${year}`)
+      .then(r => setBoardKey(r.key))
+      .catch(() => {});
+  }, [boardKey, readOnly, view, year]);
   const bd = useBreakdown(year);
   const saveMarks = React.useCallback(
     async (g: Group, patch: { notes?: string; tags?: string[] }) => {
@@ -1555,6 +1564,12 @@ export default function PlannedOffers({
 
       {view === 'calendar' && (
         <OfferCalendar
+          icsUrl={
+            boardKey
+              ? `${window.location.origin}/api/public/offers-board.ics?year=${year}&key=${encodeURIComponent(boardKey)}${studioName ? `&loc=${encodeURIComponent(studioName)}` : ''}`
+              : null
+          }
+          scopeLabel={studioName || 'All four locations'}
           groups={groups.filter(g => !q || shown.includes(g))}
           year={year}
           initialMonth={month}
