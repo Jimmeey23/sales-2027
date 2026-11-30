@@ -693,3 +693,5 @@
 .po-offer-bullets li { font-size: 14.5px; }
 .po-card.po-k-flash .po-card-bullets li { color: rgba(247, 238, 233, 0.86); }
 .po-card.po-k-flash .po-card-bullets li::before { background: #f2b544; }
+
+.po-sugkind.is-boost { background: #e3f1ec; color: #22685a; }
