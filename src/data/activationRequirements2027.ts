@@ -16,7 +16,7 @@ export interface ReqItem {
 export interface MonthActivationPlan {
   month: number;
   theme: string;
-  activations: { name: string; when: string; what: string; studios?: 'core' | string[] }[];
+  activations: { name: string; when: string; what: string; studios?: 'core' | string[]; alert?: boolean }[];
   ops: ReqItem[];
   collateral: ReqItem[];
 }
@@ -282,6 +282,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
       {
         name: '9:09 windows',
+        alert: true,
         when: '9 Apr, 9:09am and 9:09pm',
         what: 'Floor price on the Limited Edition 9-Class Pack for everyone for 99 minutes; siren in studio.',
       },
@@ -545,6 +546,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
       {
         name: 'Red-alert flash',
+        alert: true,
         when: 'First IMD red-alert day',
         what: '12-hour pack flash announced the morning of the alert.',
         studios: 'core',
@@ -832,6 +834,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
       {
         name: 'Countdown pricing on screens',
+        alert: true,
         when: '26–29 Nov',
         what: 'Live pricing on studio screens through Cyber Monday.',
       },

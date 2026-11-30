@@ -41,6 +41,7 @@ import {
   int as intTxt,
 } from './BoardSections';
 import OfferCalendar from './OfferCalendar';
+import { OFFER_ART } from '../../data/offerArt';
 import { PublicBoardContext } from './BoardSections';
 import { SUGGESTIONS, SUGGESTION_KIND_LABEL, type OfferSuggestion } from '../../data/offerSuggestions2027';
 
@@ -553,6 +554,18 @@ function OfferSheet({
           </div>
 
           {g.month === 4 && <ReceiptOfferArt name={g.name} />}
+          {(OFFER_ART[g.name] || []).length > 0 && (
+            <div className="po-art">
+              {OFFER_ART[g.name].map(img => (
+                <figure key={img.src}>
+                  <a href={img.src} target="_blank" rel="noreferrer" title="Open full size">
+                    <img src={img.src} alt={img.alt} loading="lazy" />
+                  </a>
+                  <figcaption>{img.caption}</figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
 
           {!readOnly && g.sug && g.sugState === 'pending' && (
             <section className={`po-sugpanel is-${g.sug.kind}`}>
