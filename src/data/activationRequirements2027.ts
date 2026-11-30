@@ -181,7 +181,7 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       {
         name: 'April build month',
         when: 'All March',
-        what: 'Receipt printers in, brass keys ordered, Lease Wall prepared, receipts tested on staff.',
+        what: 'Receipt printers in, Lease Wall prepared, receipts tested on staff.',
         studios: 'core',
       },
     ],
@@ -197,13 +197,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         detail: 'One printer per studio (≈₹4,000 each), paper rolls, test prints on staff records.',
         owner: 'Operations',
         due: '15 Mar',
-        studios: 'core',
-      },
-      {
-        item: '99 numbered brass keys per city',
-        detail: 'Order, engraving check and safe storage for the 9-Month Unlimited.',
-        owner: 'Operations',
-        due: '10 Mar',
         studios: 'core',
       },
       {
@@ -275,9 +268,9 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
       { name: 'Plank Or Pay', when: '1–30 Apr', what: 'Hold a plank at the desk to drop the 9-Class Pack price.' },
       {
-        name: 'Nine Month Sentence key counter',
+        name: 'Nine Month Sentence sales counter',
         when: '30 Mar – 30 Apr',
-        what: 'Live counter of numbered keys sold; price steps at midnight on 18 Apr.',
+        what: 'Live counter of 9-Month memberships sold (99 per city); price steps at midnight on 18 Apr.',
         studios: 'core',
       },
       { name: 'Referral push', when: '18 Apr', what: 'Prove It: members bring a guest with no record on file.' },
@@ -314,8 +307,8 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         due: '5 Apr',
       },
       {
-        item: 'Key counter on studio screens',
-        detail: 'Screen showing keys sold and the next price step.',
+        item: 'Sales counter on studio screens',
+        detail: 'Screen showing 9-Month memberships sold and the next price step.',
         owner: 'Studio manager',
         due: '28 Mar',
         studios: 'core',
@@ -360,8 +353,8 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
         due: '2 Apr',
       },
       {
-        item: 'Lease Wall + key tags',
-        detail: 'Wall header and name plates for 9-Month key holders.',
+        item: 'Lease Wall name plates',
+        detail: 'Wall header and name plates for 9-Month members.',
         owner: 'Marketing',
         due: '20 Mar',
         studios: 'core',

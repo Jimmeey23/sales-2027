@@ -1,15 +1,15 @@
 /* Suggested offer changes (30 Nov 2026, revised: aim for 20–24% effective, inside the 25% cap). Nothing here is applied automatically: the Planned offers
    sheet shows each one with Apply and Discard. Keys are "month|offer name"; "*|name" matches every month.
    prices: location -> [suggested price ₹, suggested effective discount %]. */
-export type SuggestionKind = 'cap' | 'generous' | 'data' | 'copy';
+export type SuggestionKind = 'cap' | 'generous' | 'data' | 'copy' | 'boost';
 export interface OfferSuggestion {
   kind: SuggestionKind;
   why: string;
   prices: Record<string, [number, number]>;
   text: { headline?: string; benefit?: string; rationale?: string; objective?: string };
-  mech: { simple?: string; calc?: string };
+  mech: { simple?: string; calc?: string; when?: string; bullets?: string[] };
 }
-export const SUGGESTION_KIND_LABEL: Record<SuggestionKind, string> = { cap: 'Over the 25% cap', generous: 'More generous than needed', data: 'Data fix', copy: 'Copy fix' };
+export const SUGGESTION_KIND_LABEL: Record<SuggestionKind, string> = { cap: 'Over the 25% cap', generous: 'More generous than needed', data: 'Data fix', copy: 'Copy fix', boost: 'Make it work harder' };
 export const SUGGESTIONS: Record<string, OfferSuggestion> = {
   "11|Cyber Monday Ransom Note": {
     "kind": "cap",
@@ -338,5 +338,147 @@ export const SUGGESTIONS: Record<string, OfferSuggestion> = {
       "headline": "Renew before the holidays. Freeze straight through wedding season."
     },
     "mech": {}
+  },
+  "1|Texting Your Toxic Ex": {
+    "kind": "boost",
+    "why": "The text has no deadline, so 'later' wins. A 7-day expiry from the text turns curiosity into a decision without adding a rupee of discount.",
+    "prices": {},
+    "text": {
+      "benefit": "A personal 9 pm \"u up?\" WhatsApp from their old trainer, then ₹500 off a 1-Month Unlimited or bigger for every month they have been away, up to ₹4,000 (8 months). The price is held for 7 days from the text. Away 5 months: the 1-Month is ₹17,739 instead of ₹20,239."
+    },
+    "mech": {
+      "bullets": [
+        "Old trainer sends a personal 9 pm \"u up?\" WhatsApp",
+        "₹500 off a 1-Month or bigger for every month away (max ₹4,000)",
+        "Price held for 7 days from the text",
+        "For clients lapsed 60+ days"
+      ]
+    }
+  },
+  "5|The “Look What You Lost” Tour": {
+    "kind": "boost",
+    "why": "The tour has no clock, so the 3-Month upsell can drift past May. A 30-day window to finish and 7 days to claim the 3-Month price keeps the second purchase inside the plan.",
+    "prices": {},
+    "text": {
+      "benefit": "Come back on a 1-Month Unlimited at full price (₹20,239) and get a tour pass with four stops: four different formats or trainers, one per week. Finish all four within 30 days and unlock a 3-Month Unlimited at 20% off (₹46,284), claimable within 7 days of the last stamp, plus a glow-up photo shoot in studio."
+    },
+    "mech": {
+      "bullets": [
+        "Come back on a 1-Month Unlimited at full price",
+        "Tour pass: 4 formats or trainers, one a week, finished within 30 days",
+        "Then a 3-Month at 20% off, claimed within 7 days of the last stamp",
+        "Plus a glow-up photo shoot in studio"
+      ]
+    }
+  },
+  "5|Mother's Day Guilt Trip": {
+    "kind": "boost",
+    "why": "One day and a 3-Month minimum gives this 1 planned buyer. Running 7–9 May and letting 1-Month buyers in with a 2-class gift widens it without touching the 3-Month price.",
+    "prices": {},
+    "text": {
+      "benefit": "7–9 May. Buy a 3-Month Unlimited or bigger at the standard price (₹57,855) and get a 4-class pack gift card for your mother (or anyone who raised you), in a card she can frame. Buy a 1-Month at the standard price and she gets a 2-class gift card."
+    },
+    "mech": {
+      "when": "7–9 May (Mother's Day weekend)",
+      "bullets": [
+        "7–9 May (Mother's Day weekend)",
+        "3-Month or bigger at the standard price: 4-class gift card for your mother",
+        "1-Month at the standard price: 2-class gift card",
+        "In a card she can frame"
+      ]
+    }
+  },
+  "6|The Newcomers Honey Trap": {
+    "kind": "boost",
+    "why": "Only a 3-Month buyer gets anything back, so newcomers not ready for 3 months walk. Adding the Situationship path (half back on a 1-Month) catches them at about 19.5% effective, still inside the cap.",
+    "prices": {
+      "Kemps Corner": [
+        7875,
+        19.5
+      ],
+      "Bandra": [
+        7875,
+        19.5
+      ],
+      "Kenkere House": [
+        6038,
+        19.5
+      ]
+    },
+    "text": {
+      "benefit": "Newcomers 2-Week Unlimited at ₹7,875 with a named trainer and a written 2-week plan on day one. Buy within 7 days of the 2 weeks ending: half (₹3,938) comes off a 1-Month Unlimited, or the full ₹7,875 comes off a 3-Month Unlimited."
+    },
+    "mech": {
+      "bullets": [
+        "Newcomers 2-Week Unlimited with a named trainer and a written plan",
+        "Buy within 7 days of the 2 weeks ending",
+        "Half the price comes off a 1-Month",
+        "All of it comes off a 3-Month"
+      ]
+    }
+  },
+  "6|Dad Bod Intervention": {
+    "kind": "boost",
+    "why": "A 48-hour window is too short for gifting; most gifts are bought in the week before. Opening it 14–20 Jun gives members time to buy without changing the price.",
+    "prices": {},
+    "text": {
+      "benefit": "14–20 June. A 4-class pack gift for him at 20% off (₹5,670). If he books his first class within 14 days, the member earns on the referral ladder (1 bonus class)."
+    },
+    "mech": {
+      "when": "14–20 Jun (Father's Day week)",
+      "bullets": [
+        "4-class pack gift for him at 20% off",
+        "He books his first class within 14 days: member earns 1 bonus class",
+        "Father's Day week, 14–20 Jun"
+      ]
+    }
+  },
+  "7|Red Alert, Red Hot": {
+    "kind": "data",
+    "why": "If July has no IMD red alert, the flash never runs and its revenue is lost. A fallback date (26 Jul) guarantees the spike.",
+    "prices": {},
+    "text": {
+      "benefit": "12-class pack at 15% off (₹16,734) plus 1 bonus class, valid 60 days longer than usual. Runs for 12 hours on the first IMD red-alert day in July, announced that morning; if there is no red alert by 25 July, it runs on 26 July."
+    },
+    "mech": {
+      "bullets": [
+        "12-class pack at 15% off",
+        "1 bonus class and 60 extra days of validity",
+        "12 hours on the first IMD red-alert day in July",
+        "No red alert by 25 Jul? It runs on 26 Jul"
+      ]
+    }
+  },
+  "9|Palpitations Pricing": {
+    "kind": "boost",
+    "why": "29 Sep is a Wednesday; a single weekday loses the clients who decide over a call with family. 48 hours (28–29 Sep) keeps the urgency and doubles the window.",
+    "prices": {},
+    "text": {
+      "benefit": "28–29 September (World Heart Day). 3-Month Unlimited at 18% off (₹47,441) with a free heart-rate and fitness assessment at the start and the end."
+    },
+    "mech": {
+      "when": "28–29 Sep (48 hours)",
+      "bullets": [
+        "3-Month Unlimited at 18% off",
+        "Free heart-rate and fitness check at the start and end",
+        "48 hours: 28–29 Sep (World Heart Day)"
+      ]
+    }
+  },
+  "2|Closure (Finally)": {
+    "kind": "boost",
+    "why": "The free comeback class only converts if it gets booked. Having the desk book it on the call, with the 72-hour price written on a card handed after class, removes the two places this offer leaks.",
+    "prices": {},
+    "text": {
+      "benefit": "Lapsed 61–365 days: one free comeback class, no questions asked, booked by the desk on the call. After class they get a card with their 72-hour price: the standard 15% off a 1-Month Unlimited (₹17,203) or a 3-Month Unlimited (₹49,177) with 7 extra days."
+    },
+    "mech": {
+      "bullets": [
+        "For clients lapsed 61–365 days",
+        "One free comeback class, booked by the desk on the call",
+        "Card after class with their 72-hour price",
+        "Standard 15% off a 1-Month or 3-Month, plus 7 extra days"
+      ]
+    }
   }
 };

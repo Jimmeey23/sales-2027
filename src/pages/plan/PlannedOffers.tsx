@@ -153,7 +153,8 @@ function suggestionBody(o: any, sug: OfferSuggestion) {
   const body: any = {};
   const mech = { ...(o.mechanics || {}) };
   let mechChanged = false;
-  for (const [k, v] of Object.entries(sug.mech || {})) if (mech[k] !== v) (mech[k] = v), (mechChanged = true);
+  for (const [k, v] of Object.entries(sug.mech || {}))
+    if (JSON.stringify(mech[k]) !== JSON.stringify(v)) (mech[k] = v), (mechChanged = true);
   for (const [k, v] of Object.entries(sug.text || {}))
     if ((o as any)[k] !== v) {
       body[k] = v;
