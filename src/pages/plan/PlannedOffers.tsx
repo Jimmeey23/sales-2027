@@ -1177,6 +1177,7 @@ export default function PlannedOffers({
           audience: o.audience || g.audience,
           when: o.mechanics?.when || g.when,
           rationale: o.rationale || g.rationale,
+          kind: kindOf(o),
         });
       }
       g.ids.push(Number(o.id));
@@ -1199,6 +1200,8 @@ export default function PlannedOffers({
     for (const g of map.values()) {
       g.rows.sort((a, b) => STUDIOS.indexOf(a.studio) - STUDIOS.indexOf(b.studio));
       g.discount = Math.max(...g.rows.map(r => r.discount));
+      // A flash sale at any location is a flash sale on the board, whatever slot the others use.
+      if (g.raw.some(o => kindOf(o) === 'flash')) g.kind = 'flash';
       g.sug = suggestionFor(g.month, g.name);
       if (g.sug) {
         // The decision is saved as a tag on every location's copy, so it survives later edits and filters.
@@ -1507,7 +1510,31 @@ export default function PlannedOffers({
                     )}
                     <h4>{g.name}</h4>
                     {g.alt && <p className="po-card-alt">{g.alt}</p>}
-                    {(g.simple || g.headline) && <p className="po-card-line">{g.simple || g.headline}</p>}
+                    {(g.benefit || g.simple || g.headline) && (
+                      <p className="po-card-line">{g.benefit || g.simple || g.headline}</p>
+                    )}
+                    <dl className="po-card-facts">
+                      {g.audience && (
+                        <div>
+                          <dt>For</dt>
+                          <dd>{g.audience}</dd>
+                        </div>
+                      )}
+                      {g.when && g.kind !== 'flash' && (
+                        <div>
+                          <dt>When</dt>
+                          <dd>{g.when}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Price</dt>
+                        <dd>
+                          {g.rows
+                            .map(r => `${g.rows.length > 1 ? `${SHORT[r.studio]} ` : ''}${r.price ? inr(r.price) : '—'}`)
+                            .join(' · ')}
+                        </dd>
+                      </div>
+                    </dl>
                     <div className="po-card-figs">
                       <span>
                         <b>{g.revenue ? lakh(g.revenue) : '—'}</b>
