@@ -25,6 +25,7 @@ import registerImportsRoutes from './routes/imports.js';
 import registerReportsRoutes from './routes/reports.js';
 import registerAdminRoutes from './routes/admin.js';
 import registerCalendarRoutes, { registerPublicCalendarRoutes } from './routes/calendar.js';
+import { registerPublicBoardRoutes, registerBoardLinkRoute } from './routes/publicBoard.js';
 import registerCrmCalendarRoutes, { registerPublicCrmCalendarRoutes } from './routes/crmCalendar.js';
 import registerPlanBundleRoutes from './routes/planBundle.js';
 import registerPlanExportRoutes from './routes/planExport.js';
@@ -116,7 +117,9 @@ if (process.env.DATABASE_URL && process.env.VERCEL)
               for (const h of ['Content-Length', 'ETag']) res.removeHeader(h);
               res.setHeader('Content-Type', 'application/json; charset=utf-8');
               res.setHeader('Retry-After', '5');
-              return end(JSON.stringify({ error: 'Your change could not be saved to the database. Please try again.' }));
+              return end(
+                JSON.stringify({ error: 'Your change could not be saved to the database. Please try again.' }),
+              );
             }
             end(...args);
           });
@@ -133,6 +136,8 @@ registerAuthRoutes(app);
 // It is guarded by a signed token instead and serves campaign dates only.
 registerPublicCalendarRoutes(app);
 registerPublicCrmCalendarRoutes(app);
+// The shared offers board opens without signing in: read-only, guarded by a signed key.
+registerPublicBoardRoutes(app);
 app.use('/api', requireAuth);
 // Any write makes the cached reads stale; dropping them here keeps every GET honest.
 app.use('/api', (req, _res, next) => {
@@ -140,6 +145,7 @@ app.use('/api', (req, _res, next) => {
   next();
 });
 registerWorkspaceRoutes(app);
+registerBoardLinkRoute(app);
 registerTargetsRoutes(app);
 registerOffersRoutes(app);
 registerCopilotRoutes(app);

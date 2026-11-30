@@ -138,8 +138,15 @@ function combined(locs: BLocation[]): BLocation {
     total: locs.slice(1).reduce((s, l) => addM(s, l.total), locs[0].total),
   };
 }
+/** Supplied by the public, read-only board: the data arrives in one signed request instead of the API. */
+export const PublicBoardContext = React.createContext<{ offers: any[]; breakdown: BResponse } | null>(null);
 export function useBreakdown(year: number) {
-  return useLoad<BResponse>(() => api(`/targets/breakdown?year=${year}`), [year]);
+  const pub = React.useContext(PublicBoardContext);
+  const live = useLoad<BResponse>(
+    () => (pub ? Promise.resolve(pub.breakdown) : api(`/targets/breakdown?year=${year}`)),
+    [year, pub],
+  );
+  return pub ? { ...live, data: pub.breakdown, loading: false, error: null } : live;
 }
 /** The breakdown for one location, or all four combined. */
 export function scopeBreakdown(data: BResponse | null, loc?: string): BLocation | null {

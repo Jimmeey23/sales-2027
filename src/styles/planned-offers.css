@@ -576,3 +576,4 @@
 .po-ribbon button > b, .po-ribbon button > small { position: relative; z-index: 1; }
 .po-ribbon button:first-child { justify-content: center; }
 .po-ribbon .is-on { background: var(--po-accent); }
+.ob-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: 10px; background: #1d1b1f; color: #fff; font: 500 13px var(--font-sans, system-ui); box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.4); }

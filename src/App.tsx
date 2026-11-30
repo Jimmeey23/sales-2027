@@ -50,7 +50,7 @@ interface AppContextValue {
   setScenario: (scenario: string) => Promise<void>;
   dataVersion: number;
 }
-const AppContext = createContext<AppContextValue | null>(null);
+export const AppContext = createContext<AppContextValue | null>(null);
 export function useApp() {
   const value = useContext(AppContext);
   if (!value) throw new Error('App context unavailable');
