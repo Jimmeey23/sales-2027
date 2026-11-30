@@ -102,7 +102,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     month: 2,
     theme: 'Red Flags, Green Flags',
     activations: [
-      { name: 'Stronger in 30 2.0', when: 'February (30 days)', what: 'Members-only 30-day challenge.' },
       { name: 'Green Flag Week', when: 'From 1 Feb', what: 'Love at First Plié 48-hour cards at every desk.' },
       { name: "Galentine's class", when: '13 Feb', what: 'Bring a friend free.' },
       {
@@ -118,12 +117,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
     ],
     ops: [
-      {
-        item: 'Stronger in 30 2.0 run sheet',
-        detail: 'Rules, daily check-in method at the desk, finisher reward and member-only sign-up list.',
-        owner: 'Studio manager',
-        due: '25 Jan',
-      },
       {
         item: 'Theme classes on the schedule',
         detail:
@@ -158,12 +151,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
     ],
     collateral: [
-      {
-        item: 'Stronger in 30 2.0 kit',
-        detail: 'Tracker card, leaderboard poster, Story template, finisher certificate.',
-        owner: 'Marketing',
-        due: '20 Jan',
-      },
       {
         item: 'Green Flag 48-hour desk cards',
         detail: 'Card handed after the first class with the 48-hour deadline written on it.',
@@ -621,7 +608,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
     month: 8,
     theme: 'The Excuse Amnesty',
     activations: [
-      { name: 'The Amazing Race 2.0', when: 'All August', what: 'Month-long individual race.' },
       { name: 'Bring-A-Victim Day', when: '1 Aug', what: 'Squad classes: members bring 2–3 first-timers free.' },
       { name: 'Amnesty Day', when: '9 Aug', what: 'Lapsed clients claim a free class back.' },
       { name: 'The Smug Window', when: '13–17 Aug', what: 'Annual with the 2028 price lock.', studios: 'core' },
@@ -639,12 +625,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
     ],
     ops: [
-      {
-        item: 'Amazing Race 2.0 course',
-        detail: 'Race rules, checkpoints across formats, standings board, prizes.',
-        owner: 'Studio manager',
-        due: '20 Jul',
-      },
       {
         item: 'Squad class capacity',
         detail: 'Saturday squad slots with room for 2–3 guests per member.',
@@ -673,12 +653,6 @@ export const REQUIREMENTS_2027: MonthActivationPlan[] = [
       },
     ],
     collateral: [
-      {
-        item: 'Amazing Race 2.0 kit',
-        detail: 'Race map, standings board, Story templates, finisher medal art.',
-        owner: 'Marketing',
-        due: '15 Jul',
-      },
       {
         item: 'Blame Cards',
         detail: 'Card each buying friend sends to the group chat.',
