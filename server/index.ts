@@ -33,6 +33,7 @@ import registerOfferImportRoutes from './routes/offerImport.js';
 import registerPlanImportRoutes from './routes/planImport.js';
 import registerPackInsightsRoutes from './routes/packInsights.js';
 import { clearJsonCache } from './lib/httpCache.js';
+import { ensureProvisionedAdmins } from './lib/provisionedAdmins.js';
 initSchema();
 if (process.env.NODE_ENV === 'production') {
   if (process.env.DIRECT_WORKSPACE === 'true')
@@ -45,6 +46,7 @@ if (process.env.NODE_ENV === 'production') {
   enforceSharedCredentialPolicy();
 }
 ensureBaselineData();
+ensureProvisionedAdmins();
 if (planSeedEnabled()) ensureCommercialSeed();
 // Keep stored funnel volumes in step with the one target per location (see lib/targetBreakdown).
 if (planSeedEnabled()) syncBreakdownFunnels(2027);
@@ -71,6 +73,8 @@ export function initApp() {
       if (Number((db.prepare('SELECT COUNT(*) n FROM segment_snapshots').get() as any)?.n || 0) === 0) {
         recalculateSegments();
       }
+      // Remote users replaced the local table: re-assert the named administrators.
+      ensureProvisionedAdmins();
       // Reads were served from the pre-sync file while this ran; drop what they cached.
       clearJsonCache();
     }
